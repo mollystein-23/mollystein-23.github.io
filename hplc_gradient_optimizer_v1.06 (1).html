@@ -1,0 +1,3287 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LC Gradient Optimizer — Neue-Kuss Method Development (v1.06)</title>
+
+  <!-- Plotly.js CDN -->
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+  <!-- MathJax 3 CDN -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS: DARK MODE (DEFAULT) & LIGHT MODE
+       ========================================================================= */
+    :root {
+      --bg-base: #0b1120;
+      --bg-surface: #111827;
+      --bg-card: #162032;
+      --bg-input: #0f172a;
+      --bg-header: rgba(17, 24, 39, 0.9);
+      --bg-subtle: rgba(15, 23, 42, 0.72);
+      --bg-table-head: #0f172a;
+      --border-subtle: #1e293b;
+      --border-default: #334155;
+      --border-input: #475569;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent-cyan: #38bdf8;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --bg-grad-1: rgba(56, 189, 248, 0.08);
+      --bg-grad-2: rgba(16, 185, 129, 0.06);
+      --kpi-bg: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(56, 189, 248, 0.14));
+      --kpi-border: rgba(16, 185, 129, 0.45);
+      --btn-sec-bg: #1e293b;
+      --btn-sec-hover: #334155;
+      --toast-bg: #1e293b;
+    }
+
+    [data-theme="light"] {
+      --bg-base: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-card: #ffffff;
+      --bg-input: #ffffff;
+      --bg-header: rgba(255, 255, 255, 0.92);
+      --bg-subtle: #f8fafc;
+      --bg-table-head: #f1f5f9;
+      --border-subtle: #e2e8f0;
+      --border-default: #cbd5e1;
+      --border-input: #94a3b8;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --accent-cyan: #0284c7;
+      --accent-emerald: #059669;
+      --accent-amber: #d97706;
+      --accent-rose: #e11d48;
+      --shadow-card: 0 4px 16px rgba(15, 23, 42, 0.07);
+      --bg-grad-1: rgba(2, 132, 199, 0.06);
+      --bg-grad-2: rgba(5, 150, 105, 0.05);
+      --kpi-bg: linear-gradient(135deg, rgba(5, 150, 105, 0.09), rgba(2, 132, 199, 0.09));
+      --kpi-border: rgba(5, 150, 105, 0.35);
+      --btn-sec-bg: #f1f5f9;
+      --btn-sec-hover: #e2e8f0;
+      --toast-bg: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 12% 16%, var(--bg-grad-1), transparent 34%),
+        radial-gradient(circle at 88% 22%, var(--bg-grad-2), transparent 34%);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Header & Navigation */
+    header {
+      background: var(--bg-header);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-default);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-emerald));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.28);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.12rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-size: 0.77rem;
+      color: var(--text-muted);
+    }
+
+    .header-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    nav.tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover {
+      background: rgba(56, 189, 248, 0.1);
+      color: var(--text-primary);
+    }
+
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent-cyan);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--btn-sec-bg);
+      color: var(--text-primary);
+      border: 1px solid var(--border-default);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .theme-toggle:hover {
+      border-color: var(--accent-cyan);
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1360px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 22px 20px 60px;
+      flex: 1;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards & Typography */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 20px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    h2 {
+      font-size: 1.18rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    h3 {
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .muted {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* High-Contrast Inputs & Placeholders */
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      background-color: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-input);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      font-family: inherit;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input::placeholder {
+      color: var(--text-muted);
+      opacity: 0.9;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 0.77rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      color: #ffffff;
+      border-color: #38bdf8;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
+    }
+
+    .btn-emerald {
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .btn-emerald:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+    }
+
+    .btn-secondary {
+      background: var(--btn-sec-bg);
+      color: var(--text-primary);
+      border-color: var(--border-default);
+    }
+
+    .btn-secondary:hover {
+      background: var(--btn-sec-hover);
+      border-color: var(--accent-cyan);
+    }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.12);
+      color: var(--accent-rose);
+      border-color: rgba(244, 63, 94, 0.38);
+    }
+
+    .btn-danger:hover {
+      background: var(--accent-rose);
+      color: #ffffff;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+    }
+
+    .btn-mode-active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+    }
+
+    /* Badges & Pills */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+
+    .badge-cyan {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .badge-emerald {
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--accent-emerald);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .badge-amber {
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--accent-amber);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .pill-btn {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill-btn:hover {
+      background: var(--accent-cyan);
+      color: #ffffff;
+    }
+
+    /* Drop Zone */
+    .drop-zone {
+      border: 2px dashed var(--border-input);
+      border-radius: var(--radius-lg);
+      background: var(--bg-subtle);
+      padding: 26px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.drag-over {
+      border-color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .drop-zone-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    /* Per-Chromatogram Parameters Grid */
+    .param-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 900px) {
+      .param-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .plot-box {
+      width: 100%;
+      height: 320px;
+      border-radius: var(--radius-md);
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+      direction: ltr;
+    }
+
+    /* Home Page Layout */
+    .home-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+
+    .pref-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .pref-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .pref-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 12px 0 18px;
+    }
+
+    .step-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .step-num {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-top: 1px;
+    }
+
+    .works-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .works-item {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .works-item h3 {
+      font-size: 0.92rem;
+      color: var(--accent-cyan);
+      margin-bottom: 4px;
+    }
+
+    .works-item p {
+      font-size: 0.87rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    /* Inline Peak Naming Bar */
+    .peak-naming-bar {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--accent-cyan);
+      display: none;
+    }
+
+    .peak-naming-bar.visible {
+      display: block;
+    }
+
+    .peak-metrics-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+    }
+
+    .peak-naming-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    th, td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    th {
+      background: var(--bg-table-head);
+      color: var(--text-secondary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Optimized Method KPI Banner */
+    .kpi-card {
+      padding: 18px;
+      border-radius: var(--radius-md);
+      background: var(--kpi-bg);
+      border: 1px solid var(--kpi-border);
+      margin-bottom: 18px;
+    }
+
+    .kpi-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .kpi-item .kpi-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-item .kpi-val {
+      font-size: 1.18rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    /* Heatmap Controls */
+    .hm-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 18px;
+    }
+
+    .hm-plots-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 1020px) {
+      .hm-plots-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Math Equations */
+    .eq-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin: 10px 0 18px;
+      overflow-x: auto;
+      direction: ltr;
+    }
+
+    /* Timeline Change Log */
+    .timeline {
+      border-left: 2px solid var(--border-default);
+      margin-left: 10px;
+      padding-left: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .timeline-item {
+      position: relative;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+
+    .timeline-dot {
+      position: absolute;
+      left: -30px;
+      top: 16px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 3px solid var(--bg-base);
+    }
+
+    /* Toast Notifications */
+    #toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 390px;
+    }
+
+    .toast {
+      background: var(--toast-bg);
+      color: var(--text-primary);
+      border: 1px solid var(--border-default);
+      border-left: 4px solid var(--accent-cyan);
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      font-size: 0.84rem;
+    }
+
+    .toast.error { border-left-color: var(--accent-rose); }
+    .toast.success { border-left-color: var(--accent-emerald); }
+    .toast.warn { border-left-color: var(--accent-amber); }
+  </style>
+</head>
+<body>
+  <!-- ===================================================================== -->
+  <!-- HEADER & NAVIGATION                                                   -->
+  <!-- ===================================================================== -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 19h20" />
+            <path d="M4 19c2 0 3-11 4.5-11S11 19 12.5 19c1.5 0 2.5-14 4-14S19 19 20.5 19" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title" data-i18n="brand_title">LC Gradient Optimizer</div>
+          <div class="brand-sub" data-i18n="brand_sub">Neue-Kuss Retention Modeling &amp; Resolution Optimization</div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <nav class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="tab-home" onclick="switchTab('tab-home')" data-i18n="nav_home">Home</button>
+          <button class="tab-btn" data-tab="tab-upload" onclick="switchTab('tab-upload')" data-i18n="nav_upload">Upload &amp; Parameters</button>
+          <button class="tab-btn" data-tab="tab-heatmap" onclick="switchTab('tab-heatmap')" data-i18n="nav_heatmap">Heatmap &amp; Optimization</button>
+          <button class="tab-btn" data-tab="tab-math" onclick="switchTab('tab-math')" data-i18n="nav_math">Analytical Expressions</button>
+          <button class="tab-btn" data-tab="tab-log" onclick="switchTab('tab-log')" data-i18n="nav_log">Change Log</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- =================================================================== -->
+    <!-- TAB 0: HOME (PREFERENCES, OVERVIEW, GETTING STARTED, HOW IT WORKS)  -->
+    <!-- =================================================================== -->
+    <section id="tab-home" class="tab-panel active">
+      <!-- Preferences Card (Theme & Language) -->
+      <div class="card">
+        <div class="pref-bar">
+          <div>
+            <h2 data-i18n="pref_title">Preferences &amp; Display Settings</h2>
+            <p class="muted" data-i18n="pref_sub">Customize appearance and interface language across all tabs.</p>
+          </div>
+          <div class="pref-controls">
+            <div class="pref-group">
+              <label class="field-label" style="margin:0; white-space:nowrap;" data-i18n="pref_theme">Theme:</label>
+              <button type="button" class="theme-toggle" id="theme-toggle-btn" onclick="toggleTheme()">
+                <span id="theme-icon">&#9728;</span>
+                <span id="theme-label" data-i18n="theme_light">Light Mode</span>
+              </button>
+            </div>
+            <div class="pref-group">
+              <label class="field-label" for="lang-select" style="margin:0; white-space:nowrap;" data-i18n="pref_lang">Language:</label>
+              <select id="lang-select" onchange="setLanguage(this.value)" style="width:auto; min-width:155px;">
+                <option value="en">English</option>
+                <option value="es">Español</option>
+                <option value="ar">العربية</option>
+                <option value="zh">中文</option>
+                <option value="de">Deutsch</option>
+                <option value="nl">Nederlands</option>
+                <option value="vi">Tiếng Việt</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Overview Card -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 data-i18n="home_overview_title">Overview</h2>
+            <p class="muted" data-i18n="home_overview_sub">Open-access HPLC gradient method development powered by the Neue&ndash;Kuss model.</p>
+          </div>
+          <span class="badge badge-cyan">HPLC &bull; Neue-Kuss &bull; v1.06</span>
+        </div>
+        <p style="color: var(--text-secondary); font-size: 0.94rem; line-height: 1.65;" data-i18n-html="home_overview_body">
+          The LC Gradient Optimizer is a free, browser-based analytical chemistry tool designed to bridge the gap between simple online calculators and expensive commercial software like DryLab. Upload three or more experimental CSV chromatograms of the same two analytes, box-select their peaks, and let the app fit the Neue&ndash;Kuss (NK) retention model to generate a 2D resolution (<i>R</i><sub>s</sub>) heatmap across gradient time (<i>t</i><sub>g</sub>) and initial mobile-phase composition (&phi;<sub>i</sub>) so you can find the fastest method with baseline separation (<i>R</i><sub>s</sub> &ge; 1.5).
+        </p>
+      </div>
+
+      <div class="home-grid">
+        <!-- Getting Started Card -->
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-header">
+            <h2 data-i18n="home_start_title">Getting Started</h2>
+          </div>
+          <ol class="step-list">
+            <li>
+              <span class="step-num">1</span>
+              <span data-i18n-html="home_step1">Open <strong>Upload &amp; Parameters</strong> and drag-and-drop 3 or more CSV chromatograms. Enter each run's &phi;<sub>i</sub>, &phi;<sub>f</sub>, <i>t</i><sub>g</sub> (min), <i>t</i><sub>d</sub> (min), and column dead time <i>t</i><sub>m</sub> (s).</span>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <span data-i18n-html="home_step2">Drag a horizontal box over each of the two analyte peaks in every chromatogram and give them consistent names (e.g., Analyte A and Analyte B) to extract <i>t</i><sub>R</sub>, <i>w</i><sub>1/2</sub>, and <i>w</i><sub>b</sub>.</span>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <span data-i18n-html="home_step3">Click <strong>Fit Neue&ndash;Kuss Model &amp; Generate Heatmap</strong> to calculate <i>k</i><sub>w</sub>, <i>S</i><sub>1</sub>, and <i>S</i><sub>2</sub> independently for each compound and review the fit diagnostics.</span>
+            </li>
+            <li>
+              <span class="step-num">4</span>
+              <span data-i18n-html="home_step4">Switch to <strong>Heatmap &amp; Optimization</strong> to explore theoretical <i>R</i><sub>s</sub> across <i>t</i><sub>g</sub> and &phi;<sub>i</sub>, locate the shortest <i>t</i><sub>g</sub> with <i>R</i><sub>s</sub> &ge; 1.5, and copy your heatmap as a PNG.</span>
+            </li>
+          </ol>
+          <div style="display:flex; flex-wrap:wrap; gap:10px;">
+            <button type="button" class="btn btn-primary" onclick="switchTab('tab-upload')" data-i18n="cta_upload">Go to Upload &amp; Parameters</button>
+            <button type="button" class="btn btn-emerald" onclick="loadDemoAndGo()" data-i18n="cta_demo">Load 3 Demo Chromatograms</button>
+          </div>
+        </div>
+
+        <!-- How It Works Card (Undergraduate-Friendly 4-Step Guide) -->
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-header">
+            <h2 data-i18n="home_works_title">How it Works</h2>
+          </div>
+          <div class="works-list">
+            <div class="works-item">
+              <h3 data-i18n-html="home_works_t1">1. Why Gradient Elution Matters</h3>
+              <p data-i18n-html="home_works_p1">In reversed-phase HPLC, ramping up the organic solvent (&phi;) from &phi;<sub>i</sub> to &phi;<sub>f</sub> over gradient time <i>t</i><sub>g</sub> pushes strongly retained molecules off the column faster and sharpens peaks. A steeper gradient (short <i>t</i><sub>g</sub>) saves time, while a shallower gradient (long <i>t</i><sub>g</sub>) usually improves separation.</p>
+            </div>
+            <div class="works-item">
+              <h3 data-i18n-html="home_works_t2">2. Measuring Your Scouting Runs</h3>
+              <p data-i18n-html="home_works_p2">When you box-select a peak in each of your 3+ scouting chromatograms, the app finds the retention time (<i>t</i><sub>R</sub>), measures the width at half-height (<i>w</i><sub>1/2</sub>), and converts it to the Gaussian baseline width (<i>w</i><sub>b</sub> &approx; 1.6986 &times; <i>w</i><sub>1/2</sub>). Column dead time (<i>t</i><sub>m</sub>) entered in seconds is automatically converted to minutes.</p>
+            </div>
+            <div class="works-item">
+              <h3 data-i18n-html="home_works_t3">3. Fitting the Neue&ndash;Kuss (NK) Model</h3>
+              <p data-i18n-html="home_works_p3">Because retention drops nonlinearly as organic solvent increases, the app fits each compound's experimental <i>t</i><sub>R</sub> values to three physical parameters: <i>k</i><sub>w</sub> (how strongly the analyte sticks to the column in pure water), <i>S</i><sub>1</sub> (how rapidly retention drops as organic solvent increases), and <i>S</i><sub>2</sub> (the curvature of that response). The solver accounts for all three elution stages: dwell time (<i>t</i><sub>d</sub>), the linear gradient ramp, and any post-gradient hold.</p>
+            </div>
+            <div class="works-item">
+              <h3 data-i18n-html="home_works_t4">4. Predicting Resolution &amp; Finding the Fastest Method</h3>
+              <p data-i18n-html="home_works_p4">Using your fitted parameters and each compound's apparent column efficiency (plate count <i>N</i>), the app simulates hundreds of untested combinations of <i>t</i><sub>g</sub> and &phi;<sub>i</sub>. It calculates pair resolution using <i>R</i><sub>s</sub> = 2|<i>t</i><sub>R,a</sub> &minus; <i>t</i><sub>R,b</sub>| / (<i>w</i><sub>b,a</sub> + <i>w</i><sub>b,b</sub>) and highlights the shortest gradient time that still achieves baseline separation (<i>R</i><sub>s</sub> &ge; 1.5).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: DATA UPLOAD, PER-CHROMATOGRAM PARAMS & NK FITTING            -->
+    <!-- =================================================================== -->
+    <section id="tab-upload" class="tab-panel">
+      <!-- Upload Zone Card -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 data-i18n="upload_title">Upload Experimental LC Gradient Chromatograms (.csv)</h2>
+            <p class="muted" data-i18n="upload_sub">Upload 3 or more gradient runs containing the same two analytes. Each chromatogram has independent method parameters and interactive peak picking.</p>
+          </div>
+          <span id="upload-count-badge" class="badge badge-cyan">0 Files Uploaded</span>
+        </div>
+
+        <div id="drop-zone" class="drop-zone" tabindex="0">
+          <div style="font-size: 1.02rem; font-weight: 600; color: var(--text-primary);" data-i18n="drop_title">
+            Drag &amp; Drop CSV Chromatograms Here
+          </div>
+          <p class="muted" style="margin-top: 4px;" data-i18n="drop_sub">
+            Supports comma, semicolon, or tab-delimited files with (Time, Signal) columns. Non-numeric metadata headers are automatically skipped.
+          </p>
+          <div class="drop-zone-actions">
+            <button type="button" class="btn btn-primary" id="browse-btn" data-i18n="btn_browse">Browse CSV Files</button>
+            <button type="button" class="btn btn-secondary" id="demo-btn" data-i18n="cta_demo">Load 3 Demo Chromatograms</button>
+          </div>
+          <input type="file" id="file-input" accept=".csv,.txt" multiple style="display:none;" />
+        </div>
+      </div>
+
+      <!-- Uploaded Chromatogram Cards Container -->
+      <div id="chromatograms-container"></div>
+
+      <!-- Extracted Peak Summary & NK Fitting Card -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 data-i18n="peaks_title">Extracted Peak Data &amp; Neue-Kuss Model Fitting</h2>
+            <p class="muted" data-i18n-html="peaks_sub">Label the same two analytes across at least 3 chromatograms, then fit <i>k</i><sub>w</sub>, <i>S</i><sub>1</sub>, and <i>S</i><sub>2</sub> independently for each compound.</p>
+          </div>
+          <button type="button" class="btn btn-emerald" id="fit-nk-btn" onclick="runNKFitAndHeatmap()" data-i18n="btn_fit">
+            Fit Neue-Kuss Model &amp; Generate Heatmap
+          </button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="th_file">File Name</th>
+                <th data-i18n="th_analyte">Analyte</th>
+                <th>&phi;<sub>i</sub></th>
+                <th>&phi;<sub>f</sub></th>
+                <th><i>t</i><sub>g</sub> (min)</th>
+                <th><i>t</i><sub>R</sub> (min)</th>
+                <th><i>w</i><sub>1/2</sub> (min)</th>
+                <th><i>w</i><sub>b</sub> (min)</th>
+              </tr>
+            </thead>
+            <tbody id="peak-summary-tbody">
+              <tr>
+                <td colspan="8" class="muted" style="text-align:center; padding: 18px;" data-i18n="peaks_empty">
+                  No peaks labeled yet. Upload CSV files (or load demo data) and drag a horizontal box over each peak.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Fitted NK Parameters & Diagnostics Panel -->
+        <div id="nk-fit-results" style="display:none; margin-top: 22px;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+            <h3 style="color: var(--accent-cyan);" data-i18n="nk_params_title">Fitted Neue-Kuss Parameters</h3>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copyNKParameters()" data-i18n="btn_copy_nk">
+              Copy NK Parameters
+            </button>
+          </div>
+
+          <div class="table-wrap" style="margin-bottom: 20px;">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="th_analyte">Analyte</th>
+                  <th><i>k</i><sub>w</sub></th>
+                  <th><i>S</i><sub>1</sub></th>
+                  <th><i>S</i><sub>2</sub></th>
+                  <th data-i18n="th_plate">Apparent Plate Count N</th>
+                  <th>RMSE (min)</th>
+                  <th><i>R</i><sup>2</sup></th>
+                </tr>
+              </thead>
+              <tbody id="nk-params-tbody"></tbody>
+            </table>
+          </div>
+
+          <h3 style="margin-bottom: 10px;" data-i18n-html="nk_diag_title">Experimental vs. Predicted <i>t</i><sub>R</sub> Parity &amp; Diagnostics</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="th_analyte">Analyte</th>
+                  <th data-i18n="th_file">File</th>
+                  <th><i>t</i><sub>g</sub> (min)</th>
+                  <th>Exp. <i>t</i><sub>R</sub> (min)</th>
+                  <th>Pred. <i>t</i><sub>R</sub> (min)</th>
+                  <th data-i18n="th_error">Error (min)</th>
+                  <th>Exp. <i>w</i><sub>b</sub> (min)</th>
+                  <th>Modeled <i>k</i><sub>e</sub></th>
+                  <th data-i18n="th_regime">Regime</th>
+                </tr>
+              </thead>
+              <tbody id="nk-comparison-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: RESOLUTION HEATMAP & OPTIMIZATION                            -->
+    <!-- =================================================================== -->
+    <section id="tab-heatmap" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 data-i18n="hm_title">Resolution Heatmap &amp; Gradient Time Optimization</h2>
+            <p class="muted" data-i18n-html="hm_sub">Evaluates theoretical pair resolution <i>R</i><sub>s</sub> across gradient time <i>t</i><sub>g</sub> and initial mobile-phase composition &phi;<sub>i</sub> using the fitted Neue&ndash;Kuss parameters.</p>
+          </div>
+          <span id="hm-status-badge" class="badge badge-amber" data-i18n="hm_awaiting">Awaiting NK Fit</span>
+        </div>
+
+        <!-- Optimized Method Highlight Card -->
+        <div id="opt-kpi-card" class="kpi-card" style="display:none;">
+          <div class="kpi-top">
+            <div>
+              <h3 style="color: var(--accent-emerald);" data-i18n-html="opt_title">Optimized Gradient Method (Shortest <i>t</i><sub>g</sub> with <i>R</i><sub>s</sub> &ge; <i>R</i><sub>s,target</sub>)</h3>
+              <p class="muted" id="opt-subtitle" style="font-size: 0.8rem;" data-i18n="opt_sub">Automatically selected from the 2D resolution grid.</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="copy-opt-btn" onclick="copyOptimizedMethod()" data-i18n="btn_copy_opt">
+              Copy Optimized Method
+            </button>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-item">
+              <div class="kpi-label" data-i18n-html="kpi_opt_tg">Optimal <i>t</i><sub>g</sub></div>
+              <div class="kpi-val mono" id="kpi-opt-tg" style="color: var(--accent-emerald);">--</div>
+            </div>
+            <div class="kpi-item">
+              <div class="kpi-label" data-i18n-html="kpi_opt_phi">Optimal &phi;<sub>i</sub> &rarr; &phi;<sub>f</sub></div>
+              <div class="kpi-val mono" id="kpi-opt-phi" style="color: var(--accent-cyan);">--</div>
+            </div>
+            <div class="kpi-item">
+              <div class="kpi-label" data-i18n-html="kpi_opt_rs">Predicted <i>R</i><sub>s</sub></div>
+              <div class="kpi-val mono" id="kpi-opt-rs">--</div>
+            </div>
+            <div class="kpi-item">
+              <div class="kpi-label" data-i18n-html="kpi_opt_tr">Predicted <i>t</i><sub>R,A</sub> / <i>t</i><sub>R,B</sub></div>
+              <div class="kpi-val mono" id="kpi-opt-tr" style="font-size: 0.98rem;">--</div>
+            </div>
+            <div class="kpi-item">
+              <div class="kpi-label" data-i18n-html="kpi_opt_wb">Predicted <i>w</i><sub>b,A</sub> / <i>w</i><sub>b,B</sub></div>
+              <div class="kpi-val mono" id="kpi-opt-wb" style="font-size: 0.98rem;">--</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Simulation Controls Bar -->
+        <div class="hm-controls">
+          <div>
+            <label class="field-label" data-i18n-html="lbl_tg_min"><i>t</i><sub>g</sub> Min (min)</label>
+            <input type="number" id="hm-tg-min" step="0.5" placeholder="2" value="2" />
+          </div>
+          <div>
+            <label class="field-label" data-i18n-html="lbl_tg_max"><i>t</i><sub>g</sub> Max (min)</label>
+            <input type="number" id="hm-tg-max" step="1" placeholder="30" value="30" />
+          </div>
+          <div>
+            <label class="field-label" data-i18n-html="lbl_phii_min">&phi;<sub>i</sub> Min (% B)</label>
+            <input type="number" id="hm-phii-min" step="1" placeholder="2" value="2" />
+          </div>
+          <div>
+            <label class="field-label" data-i18n-html="lbl_phii_max">&phi;<sub>i</sub> Max (% B)</label>
+            <input type="number" id="hm-phii-max" step="1" placeholder="30" value="30" />
+          </div>
+          <div>
+            <label class="field-label" data-i18n-html="lbl_phif">Final &phi;<sub>f</sub> (% B)</label>
+            <input type="number" id="hm-phif" step="1" placeholder="95" value="95" />
+          </div>
+          <div>
+            <label class="field-label" data-i18n-html="lbl_td">Dwell <i>t</i><sub>d</sub> (min)</label>
+            <input type="number" id="hm-td" step="0.05" placeholder="0.5" value="0.5" />
+          </div>
+          <div>
+            <label class="field-label" data-i18n-html="lbl_tm">Dead Time <i>t</i><sub>m</sub> (s)</label>
+            <input type="number" id="hm-tm" step="1" placeholder="48" value="48" />
+          </div>
+          <div>
+            <label class="field-label" data-i18n-html="lbl_rs_target">Target <i>R</i><sub>s</sub></label>
+            <input type="number" id="hm-rs-target" step="0.1" placeholder="1.5" value="1.5" />
+          </div>
+          <div>
+            <button type="button" class="btn btn-primary" style="width:100%;" onclick="renderHeatmapFromControls()" data-i18n="btn_recalc">Recalculate Heatmap</button>
+          </div>
+        </div>
+
+        <div id="hm-empty-msg" class="muted" style="text-align:center; padding: 48px 16px; border: 1px dashed var(--border-default); border-radius: var(--radius-md);" data-i18n-html="hm_empty">
+          Complete the Upload &amp; Parameters tab (upload &ge; 3 chromatograms, label 2 analytes, and click <strong>Fit Neue&ndash;Kuss Model &amp; Generate Heatmap</strong>) to view the resolution heatmap and 1D <i>R</i><sub>s</sub> vs. <i>t</i><sub>g</sub> optimization curve.
+        </div>
+
+        <div id="hm-plots-section" style="display:none;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <span class="muted" data-i18n-html="hm_hover_hint">Hover over any grid cell to inspect <i>t</i><sub>R</sub>, <i>w</i><sub>b</sub>, <i>k</i><sub>e</sub>, and <i>R</i><sub>s</sub>.</span>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="button" class="btn btn-primary btn-sm" id="copy-hm-png-btn" onclick="copyPlotAsPNG('heatmap-plot', 'resolution_heatmap')" data-i18n="btn_copy_hm_png">
+                Copy Heatmap (PNG)
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="copy-1d-png-btn" onclick="copyPlotAsPNG('rs-1d-plot', 'rs_vs_tg_curve')" data-i18n-html="btn_copy_1d_png">
+                Copy <i>R</i><sub>s</sub> vs. <i>t</i><sub>g</sub> (PNG)
+              </button>
+            </div>
+          </div>
+          <div class="hm-plots-grid">
+            <div class="plot-box" id="heatmap-plot" style="height: 460px;"></div>
+            <div class="plot-box" id="rs-1d-plot" style="height: 460px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: ANALYTICAL EXPRESSIONS (MATHJAX)                             -->
+    <!-- =================================================================== -->
+    <section id="tab-math" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 data-i18n="math_title">Analytical Expressions &amp; Mathematical Framework</h2>
+            <p class="muted" data-i18n="math_sub">Exact three-regime Neue-Kuss retention modeling and resolution equations (Neue &amp; Kuss, J. Chromatogr. A 2010, 1217, 3794–3803).</p>
+          </div>
+        </div>
+
+        <h3 data-i18n="math_s0">0. Column Dead Time Unit Conversion</h3>
+        <p class="muted" data-i18n-html="math_s0_desc">Column dead time is entered in seconds (<i>t</i><sub>m,s</sub>) and converted to minutes before combining with <i>t</i><sub>R</sub>, <i>t</i><sub>g</sub>, and <i>t</i><sub>d</sub>:</p>
+        <div class="eq-box">
+          $$ t_{m,\text{min}} = \frac{t_{m,\text{s}}}{60} $$
+        </div>
+
+        <h3 data-i18n="math_s1">1. Neue-Kuss Isocratic Retention Model</h3>
+        <div class="eq-box">
+          $$ k(\phi) = k_w (1 + S_2 \phi)^2 \exp\!\left( -\frac{S_1 \phi}{1 + S_2 \phi} \right) $$
+        </div>
+
+        <h3 data-i18n="math_s2">2. Neue-Kuss Linear Gradient Elution (Exact Three-Regime Formulation)</h3>
+        <div class="eq-box">
+          $$ \beta = \frac{\phi_f - \phi_i}{t_g}, \qquad F_{\text{dwell}} = \frac{t_d}{t_m k(\phi_i)}, \qquad F_{\text{grad}} = \frac{\exp\!\left(\frac{S_1 \phi_f}{1 + S_2 \phi_f}\right) - \exp\!\left(\frac{S_1 \phi_i}{1 + S_2 \phi_i}\right)}{\beta t_m k_w S_1} $$
+          $$ \textbf{Regime 1 (Dwell Elution, } F_{\text{dwell}} \ge 1\textbf{):} \quad t_R = t_m \left(1 + k(\phi_i)\right), \quad k_e = k(\phi_i) $$
+          $$ \textbf{Regime 2 (Linear Gradient, } F_{\text{dwell}} < 1 \le F_{\text{dwell}} + F_{\text{grad}}\textbf{):} \quad L = \ln\!\left[\exp\!\left(\frac{S_1 \phi_i}{1 + S_2 \phi_i}\right) + \beta t_m k_w S_1 (1 - F_{\text{dwell}})\right], \quad \phi_e = \frac{L}{S_1 - L S_2}, \quad t_R = t_m + t_d + \frac{\phi_e - \phi_i}{\beta} $$
+          $$ \textbf{Regime 3 (Post-Gradient Hold, } F_{\text{dwell}} + F_{\text{grad}} < 1\textbf{):} \quad t_R = t_m + t_d + t_g + (1 - F_{\text{dwell}} - F_{\text{grad}})\, t_m k(\phi_f), \quad k_e = k(\phi_f) $$
+        </div>
+
+        <h3 data-i18n-html="math_s3">3. Peak Analysis (<i>w</i><sub>1/2</sub> and Gaussian Baseline Width <i>w</i><sub>b</sub>)</h3>
+        <p class="muted" data-i18n-html="math_s3_desc">From the user-selected region, <i>w</i><sub>1/2</sub> is linearly interpolated at 50% of the baseline-corrected peak maximum. Assuming a Gaussian peak profile (<i>w</i><sub>b</sub> = 4&sigma;, <i>w</i><sub>1/2</sub> = 2.3548&sigma;):</p>
+        <div class="eq-box">
+          $$ w_b = \frac{4}{\sqrt{8 \ln 2}}\, w_{1/2} \approx 1.6986\, w_{1/2} $$
+        </div>
+
+        <h3 data-i18n="math_s4">4. Gradient Peak Width Estimation</h3>
+        <p class="muted" data-i18n-html="math_s4_desc">For each compound <i>c</i>, an apparent column efficiency factor &alpha;<sub>c</sub> and plate count <i>N</i><sub>c</sub> are determined from the experimental baseline widths and modeled elution retention factors <i>k</i><sub>e</sub>:</p>
+        <div class="eq-box">
+          $$ \alpha_c = \frac{1}{M}\sum_{j=1}^{M} \frac{w_{b,\text{exp},c,j}}{t_{m,j}(1 + k_{e,c,j})}, \qquad N_c = \left(\frac{4}{\alpha_c}\right)^2, \qquad w_{b,c}(t_g, \phi_i) = \frac{4\, t_m}{\sqrt{N_c}}\,(1 + k_{e,c}) $$
+        </div>
+
+        <h3 data-i18n="math_s5">5. Purnell / Baseline Resolution Equation</h3>
+        <div class="eq-box">
+          $$ R_s = \frac{2 \left| t_{R,a} - t_{R,b} \right|}{w_{b,a} + w_{b,b}}, \qquad t_{g,\text{opt}} = \min\!\left\{ t_g \;\middle|\; R_s(t_g, \phi_i) \ge 1.5 \right\} $$
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: CHANGE LOG                                                   -->
+    <!-- =================================================================== -->
+    <section id="tab-log" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 data-i18n="log_title">Application Change Log</h2>
+            <p class="muted" data-i18n="log_sub">Chronological summary of updates made to the LC Gradient Optimizer.</p>
+          </div>
+        </div>
+
+        <div class="timeline">
+          <div class="timeline-item">
+            <div class="timeline-dot" style="background: var(--accent-emerald);"></div>
+            <div class="mono" style="font-size: 0.8rem; color: var(--accent-emerald); margin-bottom: 4px;" data-i18n="log_v106_date">
+              December 1, 2026 (v1.06)
+            </div>
+            <p style="font-size: 0.9rem; color: var(--text-primary);" data-i18n-html="log_v106_desc">
+              Rebuilt from the stable v1.03 baseline to fix tab navigation issues, expanded 7-language translation coverage to all tabs including the Change Log, rewrote the Home page "How it Works" guide for undergraduate chemistry clarity with proper subscripts, and replaced TSV heatmap copying with PNG clipboard export.
+            </p>
+          </div>
+
+          <div class="timeline-item">
+            <div class="timeline-dot"></div>
+            <div class="mono" style="font-size: 0.8rem; color: var(--accent-cyan); margin-bottom: 4px;" data-i18n="log_v13_date">
+              November 30, 2026 (v1.3)
+            </div>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);" data-i18n-html="log_v13_desc">
+              Updated column dead time (<i>t</i><sub>m</sub>) inputs and displays to seconds with automatic conversion to minutes inside the Neue&ndash;Kuss model calculations. Added a dedicated Home page featuring Overview, Getting Started, and How it Works guides, along with centralized Light/Dark mode and 7-language (English, Spanish, Arabic, Chinese, German, Dutch, Vietnamese) controls.
+            </p>
+          </div>
+
+          <div class="timeline-item">
+            <div class="timeline-dot"></div>
+            <div class="mono" style="font-size: 0.8rem; color: var(--accent-cyan); margin-bottom: 4px;" data-i18n="log_v12_date">
+              November 30, 2026 (v1.2)
+            </div>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);" data-i18n-html="log_v12_desc">
+              Overhauled the Neue&ndash;Kuss gradient elution solver (adding full three-regime dwell/gradient/hold math, automatic %B-to-fraction normalization, and multi-start Nelder-Mead fitting per compound) to fix the zero-resolution heatmap bug. Added a Light/Dark Mode toggle with theme-synced Plotly charts and one-click copy buttons for the optimized method and results.
+            </p>
+          </div>
+
+          <div class="timeline-item">
+            <div class="timeline-dot"></div>
+            <div class="mono" style="font-size: 0.8rem; color: var(--accent-cyan); margin-bottom: 4px;" data-i18n="log_v11_date">
+              November 30, 2026 (v1.1)
+            </div>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);" data-i18n-html="log_v11_desc">
+              Fixed HTML5 drag-and-drop CSV uploads, improved input contrast with placeholder-only defaults, and added per-chromatogram cards with individual method parameters, file removal buttons, and interactive Plotly peak selection.
+            </p>
+          </div>
+
+          <div class="timeline-item">
+            <div class="timeline-dot" style="background: var(--text-muted);"></div>
+            <div class="mono" style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="log_v10_date">
+              November 19, 2026 (v1.0)
+            </div>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);" data-i18n-html="log_v10_desc">
+              Created initial draft of the LC Gradient Optimizer web application with four organized tabs, Plotly visualization scaffolding, MathJax analytical expressions, and the Neue&ndash;Kuss modeling framework.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast-container"></div>
+
+  <script>
+    // =========================================================================
+    // APPLICATION STATE & 7-LANGUAGE I18N DICTIONARY
+    // =========================================================================
+    const state = {
+      theme: 'dark',
+      lang: 'en',
+      chromatograms: [],
+      nextId: 1,
+      fittedModels: null,
+      lastHeatmap: null
+    };
+
+    const PEAK_COLORS = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7'];
+
+    const I18N = {
+      en: {
+        brand_title: 'LC Gradient Optimizer',
+        brand_sub: 'Neue-Kuss Retention Modeling & Resolution Optimization',
+        nav_home: 'Home',
+        nav_upload: 'Upload & Parameters',
+        nav_heatmap: 'Heatmap & Optimization',
+        nav_math: 'Analytical Expressions',
+        nav_log: 'Change Log',
+        pref_title: 'Preferences & Display Settings',
+        pref_sub: 'Customize appearance and interface language across all tabs.',
+        pref_theme: 'Theme:',
+        pref_lang: 'Language:',
+        theme_light: 'Light Mode',
+        theme_dark: 'Dark Mode',
+        home_overview_title: 'Overview',
+        home_overview_sub: 'Open-access HPLC gradient method development powered by the Neue–Kuss model.',
+        home_overview_body: 'The LC Gradient Optimizer is a free, browser-based analytical chemistry tool designed to bridge the gap between simple online calculators and expensive commercial software like DryLab. Upload three or more experimental CSV chromatograms of the same two analytes, box-select their peaks, and let the app fit the Neue&ndash;Kuss (NK) retention model to generate a 2D resolution (<i>R</i><sub>s</sub>) heatmap across gradient time (<i>t</i><sub>g</sub>) and initial mobile-phase composition (&phi;<sub>i</sub>) so you can find the fastest method with baseline separation (<i>R</i><sub>s</sub> &ge; 1.5).',
+        home_start_title: 'Getting Started',
+        home_step1: 'Open <strong>Upload &amp; Parameters</strong> and drag-and-drop 3 or more CSV chromatograms. Enter each run\'s &phi;<sub>i</sub>, &phi;<sub>f</sub>, <i>t</i><sub>g</sub> (min), <i>t</i><sub>d</sub> (min), and column dead time <i>t</i><sub>m</sub> (s).',
+        home_step2: 'Drag a horizontal box over each of the two analyte peaks in every chromatogram and give them consistent names (e.g., Analyte A and Analyte B) to extract <i>t</i><sub>R</sub>, <i>w</i><sub>1/2</sub>, and <i>w</i><sub>b</sub>.',
+        home_step3: 'Click <strong>Fit Neue&ndash;Kuss Model &amp; Generate Heatmap</strong> to calculate <i>k</i><sub>w</sub>, <i>S</i><sub>1</sub>, and <i>S</i><sub>2</sub> independently for each compound and review the fit diagnostics.',
+        home_step4: 'Switch to <strong>Heatmap &amp; Optimization</strong> to explore theoretical <i>R</i><sub>s</sub> across <i>t</i><sub>g</sub> and &phi;<sub>i</sub>, locate the shortest <i>t</i><sub>g</sub> with <i>R</i><sub>s</sub> &ge; 1.5, and copy your heatmap as a PNG.',
+        cta_upload: 'Go to Upload & Parameters',
+        cta_demo: 'Load 3 Demo Chromatograms',
+        home_works_title: 'How it Works',
+        home_works_t1: '1. Why Gradient Elution Matters',
+        home_works_p1: 'In reversed-phase HPLC, ramping up the organic solvent (&phi;) from &phi;<sub>i</sub> to &phi;<sub>f</sub> over gradient time <i>t</i><sub>g</sub> pushes strongly retained molecules off the column faster and sharpens peaks. A steeper gradient (short <i>t</i><sub>g</sub>) saves time, while a shallower gradient (long <i>t</i><sub>g</sub>) usually improves separation.',
+        home_works_t2: '2. Measuring Your Scouting Runs',
+        home_works_p2: 'When you box-select a peak in each of your 3+ scouting chromatograms, the app finds the retention time (<i>t</i><sub>R</sub>), measures the width at half-height (<i>w</i><sub>1/2</sub>), and converts it to the Gaussian baseline width (<i>w</i><sub>b</sub> &approx; 1.6986 &times; <i>w</i><sub>1/2</sub>). Column dead time (<i>t</i><sub>m</sub>) entered in seconds is automatically converted to minutes.',
+        home_works_t3: '3. Fitting the Neue&ndash;Kuss (NK) Model',
+        home_works_p3: 'Because retention drops nonlinearly as organic solvent increases, the app fits each compound\'s experimental <i>t</i><sub>R</sub> values to three physical parameters: <i>k</i><sub>w</sub> (how strongly the analyte sticks to the column in pure water), <i>S</i><sub>1</sub> (how rapidly retention drops as organic solvent increases), and <i>S</i><sub>2</sub> (the curvature of that response). The solver accounts for all three elution stages: dwell time (<i>t</i><sub>d</sub>), the linear gradient ramp, and any post-gradient hold.',
+        home_works_t4: '4. Predicting Resolution &amp; Finding the Fastest Method',
+        home_works_p4: 'Using your fitted parameters and each compound\'s apparent column efficiency (plate count <i>N</i>), the app simulates hundreds of untested combinations of <i>t</i><sub>g</sub> and &phi;<sub>i</sub>. It calculates pair resolution using <i>R</i><sub>s</sub> = 2|<i>t</i><sub>R,a</sub> &minus; <i>t</i><sub>R,b</sub>| / (<i>w</i><sub>b,a</sub> + <i>w</i><sub>b,b</sub>) and highlights the shortest gradient time that still achieves baseline separation (<i>R</i><sub>s</sub> &ge; 1.5).',
+        upload_title: 'Upload Experimental LC Gradient Chromatograms (.csv)',
+        upload_sub: 'Upload 3 or more gradient runs containing the same two analytes. Each chromatogram has independent method parameters and interactive peak picking.',
+        drop_title: 'Drag & Drop CSV Chromatograms Here',
+        drop_sub: 'Supports comma, semicolon, or tab-delimited files with (Time, Signal) columns. Non-numeric metadata headers are automatically skipped.',
+        btn_browse: 'Browse CSV Files',
+        peaks_title: 'Extracted Peak Data & Neue-Kuss Model Fitting',
+        peaks_sub: 'Label the same two analytes across at least 3 chromatograms, then fit <i>k</i><sub>w</sub>, <i>S</i><sub>1</sub>, and <i>S</i><sub>2</sub> independently for each compound.',
+        btn_fit: 'Fit Neue-Kuss Model & Generate Heatmap',
+        th_file: 'File Name',
+        th_analyte: 'Analyte',
+        th_plate: 'Apparent Plate Count N',
+        th_error: 'Error (min)',
+        th_regime: 'Regime',
+        peaks_empty: 'No peaks labeled yet. Upload CSV files (or load demo data) and drag a horizontal box over each peak.',
+        nk_params_title: 'Fitted Neue-Kuss Parameters',
+        btn_copy_nk: 'Copy NK Parameters',
+        nk_diag_title: 'Experimental vs. Predicted <i>t</i><sub>R</sub> Parity &amp; Diagnostics',
+        hm_title: 'Resolution Heatmap & Gradient Time Optimization',
+        hm_sub: 'Evaluates theoretical pair resolution <i>R</i><sub>s</sub> across gradient time <i>t</i><sub>g</sub> and initial mobile-phase composition &phi;<sub>i</sub> using the fitted Neue&ndash;Kuss parameters.',
+        hm_awaiting: 'Awaiting NK Fit',
+        opt_title: 'Optimized Gradient Method (Shortest <i>t</i><sub>g</sub> with <i>R</i><sub>s</sub> &ge; <i>R</i><sub>s,target</sub>)',
+        opt_sub: 'Automatically selected from the 2D resolution grid.',
+        btn_copy_opt: 'Copy Optimized Method',
+        kpi_opt_tg: 'Optimal <i>t</i><sub>g</sub>',
+        kpi_opt_phi: 'Optimal &phi;<sub>i</sub> &rarr; &phi;<sub>f</sub>',
+        kpi_opt_rs: 'Predicted <i>R</i><sub>s</sub>',
+        kpi_opt_tr: 'Predicted <i>t</i><sub>R,A</sub> / <i>t</i><sub>R,B</sub>',
+        kpi_opt_wb: 'Predicted <i>w</i><sub>b,A</sub> / <i>w</i><sub>b,B</sub>',
+        lbl_tg_min: '<i>t</i><sub>g</sub> Min (min)',
+        lbl_tg_max: '<i>t</i><sub>g</sub> Max (min)',
+        lbl_phii_min: '&phi;<sub>i</sub> Min (% B)',
+        lbl_phii_max: '&phi;<sub>i</sub> Max (% B)',
+        lbl_phif: 'Final &phi;<sub>f</sub> (% B)',
+        lbl_td: 'Dwell <i>t</i><sub>d</sub> (min)',
+        lbl_tm: 'Dead Time <i>t</i><sub>m</sub> (s)',
+        lbl_rs_target: 'Target <i>R</i><sub>s</sub>',
+        btn_recalc: 'Recalculate Heatmap',
+        hm_empty: 'Complete the Upload &amp; Parameters tab (upload &ge; 3 chromatograms, label 2 analytes, and click <strong>Fit Neue&ndash;Kuss Model &amp; Generate Heatmap</strong>) to view the resolution heatmap and 1D <i>R</i><sub>s</sub> vs. <i>t</i><sub>g</sub> optimization curve.',
+        hm_hover_hint: 'Hover over any grid cell to inspect <i>t</i><sub>R</sub>, <i>w</i><sub>b</sub>, <i>k</i><sub>e</sub>, and <i>R</i><sub>s</sub>.',
+        btn_copy_hm_png: 'Copy Heatmap (PNG)',
+        btn_copy_1d_png: 'Copy <i>R</i><sub>s</sub> vs. <i>t</i><sub>g</sub> (PNG)',
+        math_title: 'Analytical Expressions & Mathematical Framework',
+        math_sub: 'Exact three-regime Neue-Kuss retention modeling and resolution equations (Neue & Kuss, J. Chromatogr. A 2010, 1217, 3794–3803).',
+        math_s0: '0. Column Dead Time Unit Conversion',
+        math_s0_desc: 'Column dead time is entered in seconds (<i>t</i><sub>m,s</sub>) and converted to minutes before combining with <i>t</i><sub>R</sub>, <i>t</i><sub>g</sub>, and <i>t</i><sub>d</sub>:',
+        math_s1: '1. Neue-Kuss Isocratic Retention Model',
+        math_s2: '2. Neue-Kuss Linear Gradient Elution (Exact Three-Regime Formulation)',
+        math_s3: '3. Peak Analysis (<i>w</i><sub>1/2</sub> and Gaussian Baseline Width <i>w</i><sub>b</sub>)',
+        math_s3_desc: 'From the user-selected region, <i>w</i><sub>1/2</sub> is linearly interpolated at 50% of the baseline-corrected peak maximum. Assuming a Gaussian peak profile (<i>w</i><sub>b</sub> = 4&sigma;, <i>w</i><sub>1/2</sub> = 2.3548&sigma;):',
+        math_s4: '4. Gradient Peak Width Estimation',
+        math_s4_desc: 'For each compound <i>c</i>, an apparent column efficiency factor &alpha;<sub>c</sub> and plate count <i>N</i><sub>c</sub> are determined from the experimental baseline widths and modeled elution retention factors <i>k</i><sub>e</sub>:',
+        math_s5: '5. Purnell / Baseline Resolution Equation',
+        log_title: 'Application Change Log',
+        log_sub: 'Chronological summary of updates made to the LC Gradient Optimizer.',
+        log_v106_date: 'December 1, 2026 (v1.06)',
+        log_v106_desc: 'Rebuilt from the stable v1.03 baseline to fix tab navigation issues, expanded 7-language translation coverage to all tabs including the Change Log, rewrote the Home page "How it Works" guide for undergraduate chemistry clarity with proper subscripts, and replaced TSV heatmap copying with PNG clipboard export.',
+        log_v13_date: 'November 30, 2026 (v1.3)',
+        log_v13_desc: 'Updated column dead time (<i>t</i><sub>m</sub>) inputs and displays to seconds with automatic conversion to minutes inside the Neue&ndash;Kuss model calculations. Added a dedicated Home page featuring Overview, Getting Started, and How it Works guides, along with centralized Light/Dark mode and 7-language (English, Spanish, Arabic, Chinese, German, Dutch, Vietnamese) controls.',
+        log_v12_date: 'November 30, 2026 (v1.2)',
+        log_v12_desc: 'Overhauled the Neue&ndash;Kuss gradient elution solver (adding full three-regime dwell/gradient/hold math, automatic %B-to-fraction normalization, and multi-start Nelder-Mead fitting per compound) to fix the zero-resolution heatmap bug. Added a Light/Dark Mode toggle with theme-synced Plotly charts and one-click copy buttons for the optimized method and results.',
+        log_v11_date: 'November 30, 2026 (v1.1)',
+        log_v11_desc: 'Fixed HTML5 drag-and-drop CSV uploads, improved input contrast with placeholder-only defaults, and added per-chromatogram cards with individual method parameters, file removal buttons, and interactive Plotly peak selection.',
+        log_v10_date: 'November 19, 2026 (v1.0)',
+        log_v10_desc: 'Created initial draft of the LC Gradient Optimizer web application with four organized tabs, Plotly visualization scaffolding, MathJax analytical expressions, and the Neue&ndash;Kuss modeling framework.'
+      },
+      es: {
+        brand_title: 'Optimizador de Gradiente LC',
+        brand_sub: 'Modelado de Retención Neue-Kuss y Optimización de Resolución',
+        nav_home: 'Inicio',
+        nav_upload: 'Carga y Parámetros',
+        nav_heatmap: 'Mapa de Calor y Optimización',
+        nav_math: 'Expresiones Analíticas',
+        nav_log: 'Registro de Cambios',
+        pref_title: 'Preferencias y Configuración',
+        pref_sub: 'Personaliza la apariencia y el idioma de la interfaz en todas las pestañas.',
+        pref_theme: 'Tema:',
+        pref_lang: 'Idioma:',
+        theme_light: 'Modo Claro',
+        theme_dark: 'Modo Oscuro',
+        home_overview_title: 'Descripción General',
+        home_overview_sub: 'Desarrollo de métodos de gradiente HPLC de acceso abierto con el modelo Neue–Kuss.',
+        home_overview_body: 'El Optimizador de Gradiente LC es una herramienta gratuita de química analítica que conecta calculadoras simples con software comercial como DryLab. Sube tres o más cromatogramas CSV experimentales de los mismos dos analitos, selecciona sus picos y ajusta el modelo Neue&ndash;Kuss (NK) para generar un mapa de calor 2D de resolución (<i>R</i><sub>s</sub>) frente al tiempo de gradiente (<i>t</i><sub>g</sub>) y la composición inicial (&phi;<sub>i</sub>) y hallar el método más rápido con separación basal (<i>R</i><sub>s</sub> &ge; 1.5).',
+        home_start_title: 'Primeros Pasos',
+        home_step1: 'Abre <strong>Carga y Parámetros</strong> y arrastra 3 o más cromatogramas CSV. Ingresa &phi;<sub>i</sub>, &phi;<sub>f</sub>, <i>t</i><sub>g</sub> (min), <i>t</i><sub>d</sub> (min) y el tiempo muerto <i>t</i><sub>m</sub> (s) de cada corrida.',
+        home_step2: 'Arrastra un cuadro horizontal sobre los dos picos de analito en cada cromatograma y asigna nombres consistentes (ej. Analyte A y Analyte B) para extraer <i>t</i><sub>R</sub>, <i>w</i><sub>1/2</sub> y <i>w</i><sub>b</sub>.',
+        home_step3: 'Haz clic en <strong>Ajustar Modelo Neue&ndash;Kuss y Generar Mapa</strong> para calcular <i>k</i><sub>w</sub>, <i>S</i><sub>1</sub> y <i>S</i><sub>2</sub> de cada compuesto y revisar el diagnóstico.',
+        home_step4: 'Ve a <strong>Mapa de Calor y Optimización</strong> para explorar <i>R</i><sub>s</sub> frente a <i>t</i><sub>g</sub> y &phi;<sub>i</sub>, localizar el <i>t</i><sub>g</sub> más corto con <i>R</i><sub>s</sub> &ge; 1.5 y copiar el mapa de calor como PNG.',
+        cta_upload: 'Ir a Carga y Parámetros',
+        cta_demo: 'Cargar 3 Cromatogramas Demo',
+        home_works_title: 'Cómo Funciona',
+        home_works_t1: '1. Por Qué Importa la Elución en Gradiente',
+        home_works_p1: 'En HPLC de fase reversa, aumentar el solvente orgánico (&phi;) de &phi;<sub>i</sub> a &phi;<sub>f</sub> durante el tiempo de gradiente <i>t</i><sub>g</sub> eluye más rápido las moléculas fuertemente retenidas y afila los picos. Un gradiente más pronunciado (<i>t</i><sub>g</sub> corto) ahorra tiempo, mientras que uno más suave (<i>t</i><sub>g</sub> largo) suele mejorar la separación.',
+        home_works_t2: '2. Medición de tus Corridas Exploratorias',
+        home_works_p2: 'Al seleccionar un pico en cada cromatograma, la app determina el tiempo de retención (<i>t</i><sub>R</sub>), mide el ancho a media altura (<i>w</i><sub>1/2</sub>) y lo convierte al ancho basal gaussiano (<i>w</i><sub>b</sub> &approx; 1.6986 &times; <i>w</i><sub>1/2</sub>). El tiempo muerto (<i>t</i><sub>m</sub>) ingresado en segundos se convierte automáticamente a minutos.',
+        home_works_t3: '3. Ajuste del Modelo Neue&ndash;Kuss (NK)',
+        home_works_p3: 'Como la retención cae de forma no lineal al subir el solvente orgánico, la app ajusta los <i>t</i><sub>R</sub> experimentales a tres parámetros físicos: <i>k</i><sub>w</sub> (retención en agua pura), <i>S</i><sub>1</sub> (rapidez con que baja la retención) y <i>S</i><sub>2</sub> (curvatura de la respuesta), considerando las tres etapas: tiempo de retardo (<i>t</i><sub>d</sub>), rampa lineal y mantenimiento final.',
+        home_works_t4: '4. Predicción de Resolución y Método Más Rápido',
+        home_works_p4: 'Con tus parámetros ajustados y la eficiencia aparente (platos <i>N</i>), la app simula cientos de combinaciones de <i>t</i><sub>g</sub> y &phi;<sub>i</sub>, calcula <i>R</i><sub>s</sub> = 2|<i>t</i><sub>R,a</sub> &minus; <i>t</i><sub>R,b</sub>| / (<i>w</i><sub>b,a</sub> + <i>w</i><sub>b,b</sub>) y resalta el menor <i>t</i><sub>g</sub> que logra separación basal (<i>R</i><sub>s</sub> &ge; 1.5).',
+        upload_title: 'Cargar Cromatogramas Experimentales (.csv)',
+        upload_sub: 'Sube 3 o más corridas de gradiente con los mismos dos analitos. Cada cromatograma tiene parámetros independientes y selección interactiva de picos.',
+        drop_title: 'Arrastra y Suelta Cromatogramas CSV Aquí',
+        drop_sub: 'Admite archivos delimitados por coma, punto y coma o tabulación con columnas (Tiempo, Señal).',
+        btn_browse: 'Explorar Archivos CSV',
+        peaks_title: 'Datos de Picos Extraídos y Ajuste Neue-Kuss',
+        peaks_sub: 'Etiqueta los mismos dos analitos en al menos 3 cromatogramas y ajusta <i>k</i><sub>w</sub>, <i>S</i><sub>1</sub> y <i>S</i><sub>2</sub>.',
+        btn_fit: 'Ajustar Modelo Neue-Kuss y Generar Mapa',
+        th_file: 'Archivo',
+        th_analyte: 'Analito',
+        th_plate: 'Platos Aparentes N',
+        th_error: 'Error (min)',
+        th_regime: 'Régimen',
+        peaks_empty: 'Aún no hay picos etiquetados. Sube archivos CSV (o carga datos demo) y arrastra un cuadro sobre cada pico.',
+        nk_params_title: 'Parámetros Neue-Kuss Ajustados',
+        btn_copy_nk: 'Copiar Parámetros NK',
+        nk_diag_title: 'Paridad y Diagnóstico de <i>t</i><sub>R</sub> Experimental vs. Predicho',
+        hm_title: 'Mapa de Calor de Resolución y Optimización de tg',
+        hm_sub: 'Evalúa la resolución teórica <i>R</i><sub>s</sub> en función de <i>t</i><sub>g</sub> y &phi;<sub>i</sub> usando los parámetros Neue&ndash;Kuss.',
+        hm_awaiting: 'Esperando Ajuste NK',
+        opt_title: 'Método Optimizado (Menor <i>t</i><sub>g</sub> con <i>R</i><sub>s</sub> &ge; <i>R</i><sub>s,objetivo</sub>)',
+        opt_sub: 'Seleccionado automáticamente de la cuadrícula de resolución 2D.',
+        btn_copy_opt: 'Copiar Método Optimizado',
+        kpi_opt_tg: '<i>t</i><sub>g</sub> Óptimo',
+        kpi_opt_phi: '&phi;<sub>i</sub> &rarr; &phi;<sub>f</sub> Óptimo',
+        kpi_opt_rs: '<i>R</i><sub>s</sub> Predicha',
+        kpi_opt_tr: '<i>t</i><sub>R,A</sub> / <i>t</i><sub>R,B</sub> Predichos',
+        kpi_opt_wb: '<i>w</i><sub>b,A</sub> / <i>w</i><sub>b,B</sub> Predichos',
+        lbl_tg_min: '<i>t</i><sub>g</sub> Mín (min)',
+        lbl_tg_max: '<i>t</i><sub>g</sub> Máx (min)',
+        lbl_phii_min: '&phi;<sub>i</sub> Mín (% B)',
+        lbl_phii_max: '&phi;<sub>i</sub> Máx (% B)',
+        lbl_phif: '&phi;<sub>f</sub> Final (% B)',
+        lbl_td: 'Retardo <i>t</i><sub>d</sub> (min)',
+        lbl_tm: 'Tiempo Muerto <i>t</i><sub>m</sub> (s)',
+        lbl_rs_target: '<i>R</i><sub>s</sub> Objetivo',
+        btn_recalc: 'Recalcular Mapa',
+        hm_empty: 'Completa la pestaña Carga y Parámetros (sube &ge; 3 cromatogramas, etiqueta 2 analitos y ajusta el modelo) para ver el mapa de calor.',
+        hm_hover_hint: 'Pasa el cursor sobre cualquier celda para inspeccionar <i>t</i><sub>R</sub>, <i>w</i><sub>b</sub>, <i>k</i><sub>e</sub> y <i>R</i><sub>s</sub>.',
+        btn_copy_hm_png: 'Copiar Mapa de Calor (PNG)',
+        btn_copy_1d_png: 'Copiar <i>R</i><sub>s</sub> vs. <i>t</i><sub>g</sub> (PNG)',
+        math_title: 'Expresiones Analíticas y Marco Matemático',
+        math_sub: 'Ecuaciones exactas de tres regímenes del modelo Neue-Kuss y resolución cromatográfica.',
+        math_s0: '0. Conversión de Unidades de Tiempo Muerto',
+        math_s0_desc: 'El tiempo muerto se ingresa en segundos (<i>t</i><sub>m,s</sub>) y se convierte a minutos antes de combinarse con <i>t</i><sub>R</sub>, <i>t</i><sub>g</sub> y <i>t</i><sub>d</sub>:',
+        math_s1: '1. Modelo Isocrático de Retención Neue-Kuss',
+        math_s2: '2. Elución en Gradiente Lineal Neue-Kuss (Tres Regímenes)',
+        math_s3: '3. Análisis de Picos (<i>w</i><sub>1/2</sub> y Ancho Basal Gaussiano <i>w</i><sub>b</sub>)',
+        math_s3_desc: 'A partir de la región seleccionada, <i>w</i><sub>1/2</sub> se interpola al 50% de la altura máxima corregida por línea base:',
+        math_s4: '4. Estimación del Ancho de Pico en Gradiente',
+        math_s4_desc: 'Para cada compuesto <i>c</i>, se determinan el factor de eficiencia &alpha;<sub>c</sub> y el número de platos <i>N</i><sub>c</sub>:',
+        math_s5: '5. Ecuación de Resolución de Purnell / Basal',
+        log_title: 'Registro de Cambios',
+        log_sub: 'Resumen cronológico de las actualizaciones realizadas.',
+        log_v106_date: '1 de diciembre de 2026 (v1.06)',
+        log_v106_desc: 'Reconstruido desde la base estable v1.03 para corregir la navegación de pestañas, ampliada la traducción a 7 idiomas en todas las pestañas incluido el Registro de Cambios, reescrita la sección "Cómo Funciona" con subíndices para estudiantes universitarios y reemplazada la copia TSV por exportación PNG al portapapeles.',
+        log_v13_date: '30 de noviembre de 2026 (v1.3)',
+        log_v13_desc: 'Se cambiaron las unidades del tiempo muerto (<i>t</i><sub>m</sub>) a segundos con conversión automática a minutos en el modelo Neue&ndash;Kuss y se añadió la página de Inicio con modo claro/oscuro y 7 idiomas.',
+        log_v12_date: '30 de noviembre de 2026 (v1.2)',
+        log_v12_desc: 'Se renovó el solucionador Neue&ndash;Kuss con integración de tres regímenes y ajuste Nelder-Mead multi-inicio por compuesto, añadiendo modo claro/oscuro y botones de copia.',
+        log_v11_date: '30 de noviembre de 2026 (v1.1)',
+        log_v11_desc: 'Se corrigió la carga CSV por arrastrar y soltar, se mejoró el contraste de entradas y se añadieron tarjetas por cromatograma con selección interactiva de picos.',
+        log_v10_date: '19 de noviembre de 2026 (v1.0)',
+        log_v10_desc: 'Se creó el borrador inicial del Optimizador de Gradiente LC con cuatro pestañas, gráficos Plotly, ecuaciones MathJax y la estructura del modelo Neue&ndash;Kuss.'
+      },
+      ar: {
+        brand_title: 'محسّن التدرج الكروماتوغرافي LC',
+        brand_sub: 'نمذجة الاحتجاز بنموذج Neue-Kuss وتحسين الفصل',
+        nav_home: 'الرئيسية',
+        nav_upload: 'الرفع والمعاملات',
+        nav_heatmap: 'الخريطة الحرارية والتحسين',
+        nav_math: 'المعادلات التحليلية',
+        nav_log: 'سجل التغييرات',
+        pref_title: 'التفضيلات وإعدادات العرض',
+        pref_sub: 'خصّص المظهر ولغة الواجهة عبر جميع علامات التبويب.',
+        pref_theme: 'المظهر:',
+        pref_lang: 'اللغة:',
+        theme_light: 'الوضع الفاتح',
+        theme_dark: 'الوضع الداكن',
+        home_overview_title: 'نظرة عامة',
+        home_overview_sub: 'تطوير طرق التدرج في HPLC مجاناً باستخدام نموذج Neue–Kuss.',
+        home_overview_body: 'تطبيق محسّن التدرج الكروماتوغرافي هو أداة كيمياء تحليلية مجانية في المتصفح تردم الفجوة بين الحاسبات البسيطة والبرامج التجارية مثل DryLab. ارفع ثلاثة مخططات CSV تجريبية أو أكثر لنفس المادتين، وحدد قممهما ليوائم التطبيق نموذج Neue&ndash;Kuss وينشئ خريطة حرارية ثنائية الأبعاد لدقة الفصل (<i>R</i><sub>s</sub>) عبر زمن التدرج (<i>t</i><sub>g</sub>) والتركيب الابتدائي (&phi;<sub>i</sub>) لإيجاد أسرع طريقة تحقق فصلاً كاملاً (<i>R</i><sub>s</sub> &ge; 1.5).',
+        home_start_title: 'دليل البدء السريع',
+        home_step1: 'افتح <strong>الرفع والمعاملات</strong> واسحب 3 ملفات CSV أو أكثر، ثم أدخل &phi;<sub>i</sub> و &phi;<sub>f</sub> و <i>t</i><sub>g</sub> (دقيقة) و <i>t</i><sub>d</sub> (دقيقة) وزمن العمود الميت <i>t</i><sub>m</sub> (ثانية).',
+        home_step2: 'اسحب مربعاً أفقياً فوق قمتي المادتين في كل مخطط وامنحهما أسماء موحدة لاستخراج <i>t</i><sub>R</sub> و <i>w</i><sub>1/2</sub> و <i>w</i><sub>b</sub>.',
+        home_step3: 'اضغط على <strong>مواءمة نموذج Neue&ndash;Kuss وتوليد الخريطة</strong> لحساب <i>k</i><sub>w</sub> و <i>S</i><sub>1</sub> و <i>S</i><sub>2</sub> ومراجعة دقة المواءمة.',
+        home_step4: 'انتقل إلى <strong>الخريطة الحرارية والتحسين</strong> لاستكشاف <i>R</i><sub>s</sub> وتحديد أقصر <i>t</i><sub>g</sub> يحقق <i>R</i><sub>s</sub> &ge; 1.5 ونسخ الخريطة كصورة PNG.',
+        cta_upload: 'الانتقال إلى الرفع والمعاملات',
+        cta_demo: 'تحميل 3 مخططات تجريبية',
+        home_works_title: 'كيف يعمل التطبيق',
+        home_works_t1: '1. أهمية الفصل بالتدرج',
+        home_works_p1: 'في HPLC ذي الطور المعكوس، تؤدي زيادة المذيب العضوي (&phi;) من &phi;<sub>i</sub> إلى &phi;<sub>f</sub> خلال زمن التدرج <i>t</i><sub>g</sub> إلى خروج الجزيئات الأشد ارتباطاً بسرعة أكبر وتنحيف القمم. التدرج السريع (<i>t</i><sub>g</sub> قصير) يوفر الوقت، والتدرج البطيء (<i>t</i><sub>g</sub> طويل) يحسّن الفصل عادةً.',
+        home_works_t2: '2. قياس التجارب الاستكشافية',
+        home_works_p2: 'عند تحديد قمة في كل مخطط، يجد التطبيق زمن الاحتجاز (<i>t</i><sub>R</sub>)، ويقيس العرض عند نصف الارتفاع (<i>w</i><sub>1/2</sub>)، ويحوله إلى عرض القاعدة الغاوسي (<i>w</i><sub>b</sub> &approx; 1.6986 &times; <i>w</i><sub>1/2</sub>). كما يُحوّل الزمن الميت (<i>t</i><sub>m</sub>) من ثوانٍ إلى دقائق تلقائياً.',
+        home_works_t3: '3. مواءمة نموذج Neue&ndash;Kuss (NK)',
+        home_works_p3: 'لأن الاحتجاز ينخفض بشكل غير خطي مع زيادة المذيب العضوي، يوائم التطبيق قيم <i>t</i><sub>R</sub> لثلاثة ثوابت فيزيائية: <i>k</i><sub>w</sub> (الاحتجاز في الماء النقي)، <i>S</i><sub>1</sub> (سرعة انخفاض الاحتجاز)، و <i>S</i><sub>2</sub> (انحناء الاستجابة)، مع مراعاة زمن التأخير (<i>t</i><sub>d</sub>) والتدرج الخطي والثبات بعد التدرج.',
+        home_works_t4: '4. توقع الفصل وإيجاد أسرع طريقة',
+        home_works_p4: 'باستخدام الثوابت المحسوبة وعدد الأطباق الظاهري (<i>N</i>)، يحاكي التطبيق مئات التركيبات من <i>t</i><sub>g</sub> و &phi;<sub>i</sub>، ويحسب <i>R</i><sub>s</sub> = 2|<i>t</i><sub>R,a</sub> &minus; <i>t</i><sub>R,b</sub>| / (<i>w</i><sub>b,a</sub> + <i>w</i><sub>b,b</sub>) ليحدد أقصر <i>t</i><sub>g</sub> يحقق <i>R</i><sub>s</sub> &ge; 1.5.',
+        upload_title: 'رفع مخططات الكروماتوغرافيا التجريبية (.csv)',
+        upload_sub: 'ارفع 3 تجارب تدرج أو أكثر تحتوي على نفس المادتين مع معاملات مستقلة لكل تجربة.',
+        drop_title: 'اسحب وأفلت ملفات CSV هنا',
+        drop_sub: 'يدعم الملفات المفصولة بفواصل أو فواصل منقوطة أو علامات جدولة لأعمدة (الزمن، الإشارة).',
+        btn_browse: 'تصفح ملفات CSV',
+        peaks_title: 'بيانات القمم المستخرجة ومواءمة نموذج Neue-Kuss',
+        peaks_sub: 'سمِّ نفس المادتين في 3 مخططات على الأقل ثم احسب <i>k</i><sub>w</sub> و <i>S</i><sub>1</sub> و <i>S</i><sub>2</sub>.',
+        btn_fit: 'مواءمة نموذج Neue-Kuss وتوليد الخريطة',
+        th_file: 'اسم الملف',
+        th_analyte: 'المادة',
+        th_plate: 'عدد الأطباق الظاهري N',
+        th_error: 'الخطأ (دقيقة)',
+        th_regime: 'النظام',
+        peaks_empty: 'لم يتم تسمية أي قمم بعد. ارفع ملفات CSV (أو حمّل البيانات التجريبية) واسحب مربعاً فوق كل قمة.',
+        nk_params_title: 'معاملات Neue-Kuss المحسوبة',
+        btn_copy_nk: 'نسخ معاملات NK',
+        nk_diag_title: 'مقارنة زمن الاحتجاز <i>t</i><sub>R</sub> التجريبي والمتوقع',
+        hm_title: 'الخريطة الحرارية لدقة الفصل وتحسين زمن التدرج',
+        hm_sub: 'حساب دقة الفصل النظرية <i>R</i><sub>s</sub> عبر زمن التدرج <i>t</i><sub>g</sub> والتركيب الابتدائي &phi;<sub>i</sub>.',
+        hm_awaiting: 'بانتظار مواءمة NK',
+        opt_title: 'الطريقة المثلى للتدرج (أقصر <i>t</i><sub>g</sub> يحقق <i>R</i><sub>s</sub> &ge; المستهدف)',
+        opt_sub: 'مختارة تلقائياً من الشبكة ثنائية الأبعاد.',
+        btn_copy_opt: 'نسخ الطريقة المثلى',
+        kpi_opt_tg: '<i>t</i><sub>g</sub> الأمثل',
+        kpi_opt_phi: '&phi;<sub>i</sub> &rarr; &phi;<sub>f</sub> الأمثل',
+        kpi_opt_rs: '<i>R</i><sub>s</sub> المتوقعة',
+        kpi_opt_tr: '<i>t</i><sub>R,A</sub> / <i>t</i><sub>R,B</sub> المتوقع',
+        kpi_opt_wb: '<i>w</i><sub>b,A</sub> / <i>w</i><sub>b,B</sub> المتوقع',
+        lbl_tg_min: 'أدنى <i>t</i><sub>g</sub> (دقيقة)',
+        lbl_tg_max: 'أقصى <i>t</i><sub>g</sub> (دقيقة)',
+        lbl_phii_min: 'أدنى &phi;<sub>i</sub> (% B)',
+        lbl_phii_max: 'أقصى &phi;<sub>i</sub> (% B)',
+        lbl_phif: 'النهائي &phi;<sub>f</sub> (% B)',
+        lbl_td: 'زمن التأخير <i>t</i><sub>d</sub> (دقيقة)',
+        lbl_tm: 'الزمن الميت <i>t</i><sub>m</sub> (ثانية)',
+        lbl_rs_target: '<i>R</i><sub>s</sub> المستهدفة',
+        btn_recalc: 'إعادة حساب الخريطة',
+        hm_empty: 'أكمل تبويب الرفع والمعاملات أولاً لعرض الخريطة الحرارية ومنحنى التحسين.',
+        hm_hover_hint: 'مرر المؤشر فوق أي خلية لعرض <i>t</i><sub>R</sub> و <i>w</i><sub>b</sub> و <i>k</i><sub>e</sub> و <i>R</i><sub>s</sub>.',
+        btn_copy_hm_png: 'نسخ الخريطة الحرارية (PNG)',
+        btn_copy_1d_png: 'نسخ <i>R</i><sub>s</sub> مقابل <i>t</i><sub>g</sub> (PNG)',
+        math_title: 'المعادلات التحليلية والإطار الرياضي',
+        math_sub: 'معادلات نموذج Neue-Kuss الدقيقة للأنظمة الثلاثة ومعادلة دقة الفصل.',
+        math_s0: '0. تحويل وحدة زمن العمود الميت',
+        math_s0_desc: 'يُدخل زمن العمود الميت بالثواني (<i>t</i><sub>m,s</sub>) ويُحوَّل إلى دقائق قبل دمجه مع <i>t</i><sub>R</sub> و <i>t</i><sub>g</sub> و <i>t</i><sub>d</sub>:',
+        math_s1: '1. نموذج Neue-Kuss للاحتجاز المتساوي التركيب',
+        math_s2: '2. التدرج الخطي في نموذج Neue-Kuss (الأنظمة الثلاثة)',
+        math_s3: '3. تحليل القمم (<i>w</i><sub>1/2</sub> وعرض القاعدة الغاوسي <i>w</i><sub>b</sub>)',
+        math_s3_desc: 'من المنطقة المحددة يُحسب <i>w</i><sub>1/2</sub> عند 50% من الارتفاع الأقصى المصحح لخط الأساس:',
+        math_s4: '4. تقدير عرض القمة في التدرج',
+        math_s4_desc: 'لكل مركب <i>c</i> يتم تحديد معامل الكفاءة &alpha;<sub>c</sub> وعدد الأطباق <i>N</i><sub>c</sub>:',
+        math_s5: '5. معادلة دقة الفصل',
+        log_title: 'سجل التغييرات',
+        log_sub: 'ملخص زمني للتحديثات التي أُجريت على التطبيق.',
+        log_v106_date: '1 ديسمبر 2026 (v1.06)',
+        log_v106_desc: 'أُعيد البناء من الإصدار المستقر v1.03 لإصلاح التنقل بين التبويبات، وتوسيع الترجمة إلى 7 لغات لتشمل سجل التغييرات، وإعادة صياغة قسم "كيف يعمل التطبيق" لطلبة الكيمياء مع الرموز السفلية، واستبدال نسخ TSV بنسخ صورة PNG إلى الحافظة.',
+        log_v13_date: '30 نوفمبر 2026 (v1.3)',
+        log_v13_desc: 'تم تحويل وحدة الزمن الميت (<i>t</i><sub>m</sub>) إلى الثواني مع التحويل التلقائي للدقائق، وإضافة الصفحة الرئيسية مع تبديل الوضع الفاتح/الداكن و7 لغات.',
+        log_v12_date: '30 نوفمبر 2026 (v1.2)',
+        log_v12_desc: 'تم تطوير محرك Neue&ndash;Kuss بتكامل الأنظمة الثلاثة ومواءمة Nelder-Mead متعددة البدايات، مع إضافة الوضع الفاتح/الداكن وأزرار النسخ.',
+        log_v11_date: '30 نوفمبر 2026 (v1.1)',
+        log_v11_desc: 'تم إصلاح رفع ملفات CSV بالسحب والإفلات، وتحسين تباين الحقول، وإضافة بطاقات مستقلة لكل مخطط مع اختيار القمم التفاعلي.',
+        log_v10_date: '19 نوفمبر 2026 (v1.0)',
+        log_v10_desc: 'تم إنشاء النسخة الأولية من تطبيق محسّن التدرج الكروماتوغرافي بأربع علامات تبويب ورسوم Plotly ومعادلات MathJax وإطار نموذج Neue&ndash;Kuss.'
+      },
+      zh: {
+        brand_title: 'LC 梯度优化器',
+        brand_sub: 'Neue-Kuss 保留建模与分离度优化',
+        nav_home: '首页',
+        nav_upload: '上传与参数',
+        nav_heatmap: '热图与优化',
+        nav_math: '解析公式',
+        nav_log: '更新日志',
+        pref_title: '偏好与显示设置',
+        pref_sub: '自定义界面主题与语言，应用于所有标签页。',
+        pref_theme: '主题：',
+        pref_lang: '语言：',
+        theme_light: '浅色模式',
+        theme_dark: '深色模式',
+        home_overview_title: '应用概述',
+        home_overview_sub: '基于 Neue–Kuss 模型的免费开源 HPLC 梯度方法开发平台。',
+        home_overview_body: 'LC 梯度优化器是一款免费、基于浏览器的分析化学工具，旨在连接简单在线计算器与昂贵商业软件（如 DryLab）。上传 3 组及以上包含相同两种分析物的实验 CSV 色谱图并框选色谱峰，应用将自动拟合 Neue&ndash;Kuss (NK) 模型，生成梯度时间 (<i>t</i><sub>g</sub>) 与初始有机相比例 (&phi;<sub>i</sub>) 的二维分离度 (<i>R</i><sub>s</sub>) 热图，助您找到实现基线分离 (<i>R</i><sub>s</sub> &ge; 1.5) 的最快方法。',
+        home_start_title: '快速入门',
+        home_step1: '进入<strong>上传与参数</strong>，拖放 3 个或更多 CSV 色谱图，并输入每次运行的 &phi;<sub>i</sub>、&phi;<sub>f</sub>、<i>t</i><sub>g</sub> (min)、<i>t</i><sub>d</sub> (min) 以及死时间 <i>t</i><sub>m</sub> (s)。',
+        home_step2: '在每张色谱图上水平框选两个分析物色谱峰，并赋予一致的名称（如 Analyte A 与 Analyte B）以提取 <i>t</i><sub>R</sub>、<i>w</i><sub>1/2</sub> 和 <i>w</i><sub>b</sub>。',
+        home_step3: '点击<strong>拟合 Neue&ndash;Kuss 模型并生成热图</strong>，独立计算各组分的 <i>k</i><sub>w</sub>、<i>S</i><sub>1</sub> 和 <i>S</i><sub>2</sub> 并查看拟合诊断。',
+        home_step4: '切换到<strong>热图与优化</strong>，查看不同 <i>t</i><sub>g</sub> 与 &phi;<sub>i</sub> 下的理论 <i>R</i><sub>s</sub>，定位满足 <i>R</i><sub>s</sub> &ge; 1.5 的最短 <i>t</i><sub>g</sub> 并将热图复制为 PNG。',
+        cta_upload: '前往上传与参数',
+        cta_demo: '加载 3 组演示色谱图',
+        home_works_title: '原理解析',
+        home_works_t1: '1. 为什么梯度洗脱很重要',
+        home_works_p1: '在反相 HPLC 中，在梯度时间 <i>t</i><sub>g</sub> 内将有机相比例 (&phi;) 从 &phi;<sub>i</sub> 提高到 &phi;<sub>f</sub> 可加速强保留分子洗脱并使峰形更尖锐。较陡梯度（较短 <i>t</i><sub>g</sub>）省时，较缓梯度（较长 <i>t</i><sub>g</sub>）通常提高分离度。',
+        home_works_t2: '2. 测量探索实验数据',
+        home_works_p2: '在 3 组及以上探索色谱图中框选色谱峰后，应用会自动找到保留时间 (<i>t</i><sub>R</sub>)、测量半峰宽 (<i>w</i><sub>1/2</sub>)，并换算为高斯基线峰宽 (<i>w</i><sub>b</sub> &approx; 1.6986 &times; <i>w</i><sub>1/2</sub>)。以秒输入的柱死时间 (<i>t</i><sub>m</sub>) 会自动换算为分钟。',
+        home_works_t3: '3. 拟合 Neue&ndash;Kuss (NK) 模型',
+        home_works_p3: '由于保留随有机相增加呈非线性下降，应用将每种分析物的实验 <i>t</i><sub>R</sub> 拟合为三个物理参数：<i>k</i><sub>w</sub>（纯水中的保留强度）、<i>S</i><sub>1</sub>（保留随有机相增加的下降速率）和 <i>S</i><sub>2</sub>（曲线曲率），并完整计入延迟时间 (<i>t</i><sub>d</sub>)、线性梯度与梯度后等度保持三阶段。',
+        home_works_t4: '4. 预测分离度并寻找最快方法',
+        home_works_p4: '利用拟合参数和表观柱效（理论塔板数 <i>N</i>），应用模拟数百种未测试的 <i>t</i><sub>g</sub> 与 &phi;<sub>i</sub> 组合，按 <i>R</i><sub>s</sub> = 2|<i>t</i><sub>R,a</sub> &minus; <i>t</i><sub>R,b</sub>| / (<i>w</i><sub>b,a</sub> + <i>w</i><sub>b,b</sub>) 计算分离度，并标出满足基线分离 (<i>R</i><sub>s</sub> &ge; 1.5) 的最短梯度时间。',
+        upload_title: '上传实验 LC 梯度色谱图 (.csv)',
+        upload_sub: '上传 3 组及以上含相同两种分析物的梯度数据，每张色谱图均支持独立参数与交互式选峰。',
+        drop_title: '将 CSV 色谱图拖放到此处',
+        drop_sub: '支持逗号、分号或制表符分隔的 (时间, 信号) 列，自动跳过非数字表头。',
+        btn_browse: '浏览 CSV 文件',
+        peaks_title: '提取的峰数据与 Neue-Kuss 模型拟合',
+        peaks_sub: '在至少 3 张色谱图中标记相同的两种分析物，然后独立拟合 <i>k</i><sub>w</sub>、<i>S</i><sub>1</sub> 和 <i>S</i><sub>2</sub>。',
+        btn_fit: '拟合 Neue-Kuss 模型并生成热图',
+        th_file: '文件名',
+        th_analyte: '分析物',
+        th_plate: '表观塔板数 N',
+        th_error: '误差 (min)',
+        th_regime: '洗脱阶段',
+        peaks_empty: '尚未标记色谱峰。请上传 CSV 文件（或加载演示数据）并在每个峰上水平框选。',
+        nk_params_title: '拟合的 Neue-Kuss 参数',
+        btn_copy_nk: '复制 NK 参数',
+        nk_diag_title: '实验与预测 <i>t</i><sub>R</sub> 对比及诊断',
+        hm_title: '分离度热图与梯度时间优化',
+        hm_sub: '基于拟合的 Neue&ndash;Kuss 参数评估不同 <i>t</i><sub>g</sub> 和 &phi;<sub>i</sub> 下的理论分离度 <i>R</i><sub>s</sub>。',
+        hm_awaiting: '等待 NK 拟合',
+        opt_title: '优化梯度方法（满足 <i>R</i><sub>s</sub> &ge; 目标值的最短 <i>t</i><sub>g</sub>）',
+        opt_sub: '自动从二维分离度网格中筛选。',
+        btn_copy_opt: '复制优化方法',
+        kpi_opt_tg: '最优 <i>t</i><sub>g</sub>',
+        kpi_opt_phi: '最优 &phi;<sub>i</sub> &rarr; &phi;<sub>f</sub>',
+        kpi_opt_rs: '预测 <i>R</i><sub>s</sub>',
+        kpi_opt_tr: '预测 <i>t</i><sub>R,A</sub> / <i>t</i><sub>R,B</sub>',
+        kpi_opt_wb: '预测 <i>w</i><sub>b,A</sub> / <i>w</i><sub>b,B</sub>',
+        lbl_tg_min: '<i>t</i><sub>g</sub> 最小值 (min)',
+        lbl_tg_max: '<i>t</i><sub>g</sub> 最大值 (min)',
+        lbl_phii_min: '&phi;<sub>i</sub> 最小值 (% B)',
+        lbl_phii_max: '&phi;<sub>i</sub> 最大值 (% B)',
+        lbl_phif: '最终 &phi;<sub>f</sub> (% B)',
+        lbl_td: '延迟时间 <i>t</i><sub>d</sub> (min)',
+        lbl_tm: '死时间 <i>t</i><sub>m</sub> (s)',
+        lbl_rs_target: '目标 <i>R</i><sub>s</sub>',
+        btn_recalc: '重新计算热图',
+        hm_empty: '请先在“上传与参数”标签页完成模型拟合，以查看分离度热图与优化曲线。',
+        hm_hover_hint: '悬停在任意网格上可查看 <i>t</i><sub>R</sub>、<i>w</i><sub>b</sub>、<i>k</i><sub>e</sub> 和 <i>R</i><sub>s</sub>。',
+        btn_copy_hm_png: '复制热图 (PNG)',
+        btn_copy_1d_png: '复制 <i>R</i><sub>s</sub> vs. <i>t</i><sub>g</sub> (PNG)',
+        math_title: '解析表达式与数学框架',
+        math_sub: '精确的三阶段 Neue-Kuss 梯度洗脱与分离度方程。',
+        math_s0: '0. 柱死时间单位换算',
+        math_s0_desc: '柱死时间以秒 (<i>t</i><sub>m,s</sub>) 输入，在参与 <i>t</i><sub>R</sub>、<i>t</i><sub>g</sub> 和 <i>t</i><sub>d</sub> 计算前转换为分钟：',
+        math_s1: '1. Neue-Kuss 等度保留模型',
+        math_s2: '2. Neue-Kuss 线性梯度洗脱（三阶段精确形式）',
+        math_s3: '3. 峰分析（<i>w</i><sub>1/2</sub> 与高斯基线峰宽 <i>w</i><sub>b</sub>）',
+        math_s3_desc: '在用户框选区域内于基线校正峰高 50% 处线性插值求得 <i>w</i><sub>1/2</sub>：',
+        math_s4: '4. 梯度峰宽估算',
+        math_s4_desc: '对每个组分 <i>c</i>，根据实验基线峰宽与模型洗脱保留因子 <i>k</i><sub>e</sub> 计算表观柱效 &alpha;<sub>c</sub> 与 <i>N</i><sub>c</sub>：',
+        math_s5: '5. Purnell / 基线分离度方程',
+        log_title: '应用更新日志',
+        log_sub: 'LC 梯度优化器的历次更新摘要。',
+        log_v106_date: '2026年12月1日 (v1.06)',
+        log_v106_desc: '基于稳定的 v1.03 版本重构以修复标签页切换问题，将 7 种语言翻译覆盖至包括更新日志在内的全部标签页，重写更适合本科生阅读且带规范下标的首页“原理解析”，并将 TSV 热图复制替换为 PNG 剪贴板导出。',
+        log_v13_date: '2026年11月30日 (v1.3)',
+        log_v13_desc: '将柱死时间 (<i>t</i><sub>m</sub>) 单位更改为秒并在模型中自动换算为分钟；新增包含概述、入门与原理解析的首页，以及浅色/深色主题和 7 种语言切换。',
+        log_v12_date: '2026年11月30日 (v1.2)',
+        log_v12_desc: '重构 Neue&ndash;Kuss 三阶段梯度求解器与多起点 Nelder-Mead 拟合以修复热图零分离度问题，新增浅色/深色模式、拟合诊断表与复制按钮。',
+        log_v11_date: '2026年11月30日 (v1.1)',
+        log_v11_desc: '修复 CSV 拖放上传，优化输入框对比度与占位符默认值，并新增独立色谱图卡片、文件删除按钮与交互式框选峰功能。',
+        log_v10_date: '2026年11月19日 (v1.0)',
+        log_v10_desc: '创建 LC 梯度优化器初版，包含四个标签页、Plotly 可视化框架、MathJax 解析公式与 Neue&ndash;Kuss 建模框架。'
+      },
+      de: {
+        brand_title: 'LC-Gradienten-Optimierer',
+        brand_sub: 'Neue-Kuss-Retentionsmodellierung & Auflösungsoptimierung',
+        nav_home: 'Startseite',
+        nav_upload: 'Upload & Parameter',
+        nav_heatmap: 'Heatmap & Optimierung',
+        nav_math: 'Analytische Gleichungen',
+        nav_log: 'Änderungsprotokoll',
+        pref_title: 'Einstellungen & Anzeige',
+        pref_sub: 'Passen Sie das Erscheinungsbild und die Sprache für alle Tabs an.',
+        pref_theme: 'Design:',
+        pref_lang: 'Sprache:',
+        theme_light: 'Heller Modus',
+        theme_dark: 'Dunkler Modus',
+        home_overview_title: 'Übersicht',
+        home_overview_sub: 'Frei zugängliche HPLC-Gradientenoptimierung auf Basis des Neue–Kuss-Modells.',
+        home_overview_body: 'Der LC-Gradienten-Optimierer schließt die Lücke zwischen einfachen Online-Rechnern und teurer Software wie DryLab. Laden Sie drei oder mehr experimentelle CSV-Chromatogramme derselben zwei Analyten hoch, markieren Sie die Peaks und lassen Sie die App das Neue&ndash;Kuss-Modell (NK) anpassen, um eine 2D-Auflösungs-Heatmap (<i>R</i><sub>s</sub>) über Gradientenzeit (<i>t</i><sub>g</sub>) und Anfangszusammensetzung (&phi;<sub>i</sub>) zu erstellen und die schnellste Methode mit Basislinientrennung (<i>R</i><sub>s</sub> &ge; 1.5) zu finden.',
+        home_start_title: 'Erste Schritte',
+        home_step1: 'Öffnen Sie <strong>Upload &amp; Parameter</strong>, ziehen Sie 3+ CSV-Dateien hinein und geben Sie &phi;<sub>i</sub>, &phi;<sub>f</sub>, <i>t</i><sub>g</sub> (min), <i>t</i><sub>d</sub> (min) sowie die Totzeit <i>t</i><sub>m</sub> (s) ein.',
+        home_step2: 'Markieren Sie beide Analyt-Peaks in jedem Chromatogramm per Auswahlbox und vergeben Sie einheitliche Namen (z. B. Analyte A und B), um <i>t</i><sub>R</sub>, <i>w</i><sub>1/2</sub> und <i>w</i><sub>b</sub> zu bestimmen.',
+        home_step3: 'Klicken Sie auf <strong>Neue&ndash;Kuss-Modell anpassen &amp; Heatmap erstellen</strong>, um <i>k</i><sub>w</sub>, <i>S</i><sub>1</sub> und <i>S</i><sub>2</sub> pro Substanz zu berechnen.',
+        home_step4: 'Wechseln Sie zu <strong>Heatmap &amp; Optimierung</strong>, um <i>R</i><sub>s</sub> über <i>t</i><sub>g</sub> und &phi;<sub>i</sub> zu analysieren, die kürzeste <i>t</i><sub>g</sub> mit <i>R</i><sub>s</sub> &ge; 1.5 zu finden und die Heatmap als PNG zu kopieren.',
+        cta_upload: 'Zu Upload & Parameter',
+        cta_demo: '3 Demo-Chromatogramme laden',
+        home_works_title: 'Funktionsweise',
+        home_works_t1: '1. Warum Gradientenelution wichtig ist',
+        home_works_p1: 'In der Umkehrphasen-HPLC erhöht das Hochfahren des organischen Anteils (&phi;) von &phi;<sub>i</sub> auf &phi;<sub>f</sub> über die Gradientenzeit <i>t</i><sub>g</sub> die Elutionsgeschwindigkeit stark retardierter Moleküle und schärft die Peaks. Steilere Gradienten (kurze <i>t</i><sub>g</sub>) sparen Zeit, flachere (lange <i>t</i><sub>g</sub>) verbessern meist die Trennung.',
+        home_works_t2: '2. Auswertung Ihrer Scouting-Läufe',
+        home_works_p2: 'Wenn Sie in Ihren 3+ Scouting-Chromatogrammen einen Peak markieren, bestimmt die App die Retentionszeit (<i>t</i><sub>R</sub>), misst die Halbwertsbreite (<i>w</i><sub>1/2</sub>) und berechnet die Gaußsche Basisbreite (<i>w</i><sub>b</sub> &approx; 1.6986 &times; <i>w</i><sub>1/2</sub>). Die in Sekunden eingegebene Totzeit (<i>t</i><sub>m</sub>) wird automatisch in Minuten umgerechnet.',
+        home_works_t3: '3. Anpassung des Neue&ndash;Kuss-Modells (NK)',
+        home_works_p3: 'Da die Retention mit steigendem organischem Anteil nichtlinear sinkt, passt die App die experimentellen <i>t</i><sub>R</sub>-Werte an drei physikalische Parameter an: <i>k</i><sub>w</sub> (Retention in reinem Wasser), <i>S</i><sub>1</sub> (Abfallrate der Retention) und <i>S</i><sub>2</sub> (Krümmung), unter Berücksichtigung von Verweilzeit (<i>t</i><sub>d</sub>), linearer Rampe und Nachlauf.',
+        home_works_t4: '4. Auflösung vorhersagen &amp; schnellste Methode finden',
+        home_works_p4: 'Mit den angepassten Parametern und der scheinbaren Bodenzahl (<i>N</i>) simuliert die App Hunderte Kombinationen von <i>t</i><sub>g</sub> und &phi;<sub>i</sub>, berechnet <i>R</i><sub>s</sub> = 2|<i>t</i><sub>R,a</sub> &minus; <i>t</i><sub>R,b</sub>| / (<i>w</i><sub>b,a</sub> + <i>w</i><sub>b,b</sub>) und markiert die kürzeste Gradientenzeit mit <i>R</i><sub>s</sub> &ge; 1.5.',
+        upload_title: 'Experimentelle LC-Chromatogramme hochladen (.csv)',
+        upload_sub: 'Laden Sie 3+ Gradientenläufe derselben zwei Analyten mit individuellen Methodenparametern hoch.',
+        drop_title: 'CSV-Chromatogramme hier ablegen',
+        drop_sub: 'Unterstützt Komma-, Semikolon- oder Tab-getrennte Dateien mit (Zeit, Signal)-Spalten.',
+        btn_browse: 'CSV-Dateien durchsuchen',
+        peaks_title: 'Extrahierte Peakdaten & Neue-Kuss-Anpassung',
+        peaks_sub: 'Benennen Sie dieselben zwei Analyten in mindestens 3 Chromatogrammen und passen Sie <i>k</i><sub>w</sub>, <i>S</i><sub>1</sub> und <i>S</i><sub>2</sub> an.',
+        btn_fit: 'Neue-Kuss-Modell anpassen & Heatmap erstellen',
+        th_file: 'Dateiname',
+        th_analyte: 'Analyt',
+        th_plate: 'Scheinbare Bodenzahl N',
+        th_error: 'Fehler (min)',
+        th_regime: 'Regime',
+        peaks_empty: 'Noch keine Peaks markiert. Laden Sie CSV-Dateien (oder Demodaten) und ziehen Sie eine Box über jeden Peak.',
+        nk_params_title: 'Angepasste Neue-Kuss-Parameter',
+        btn_copy_nk: 'NK-Parameter kopieren',
+        nk_diag_title: 'Experimentelle vs. vorhergesagte <i>t</i><sub>R</sub>-Diagnose',
+        hm_title: 'Auflösungs-Heatmap & Gradientenzeit-Optimierung',
+        hm_sub: 'Berechnet die theoretische Auflösung <i>R</i><sub>s</sub> über <i>t</i><sub>g</sub> und &phi;<sub>i</sub> aus den Neue&ndash;Kuss-Parametern.',
+        hm_awaiting: 'Wartet auf NK-Fit',
+        opt_title: 'Optimierte Methode (Kürzeste <i>t</i><sub>g</sub> mit <i>R</i><sub>s</sub> &ge; <i>R</i><sub>s,Ziel</sub>)',
+        opt_sub: 'Automatisch aus dem 2D-Auflösungsgitter ausgewählt.',
+        btn_copy_opt: 'Optimierte Methode kopieren',
+        kpi_opt_tg: 'Optimales <i>t</i><sub>g</sub>',
+        kpi_opt_phi: 'Optimales &phi;<sub>i</sub> &rarr; &phi;<sub>f</sub>',
+        kpi_opt_rs: 'Vorhergesagtes <i>R</i><sub>s</sub>',
+        kpi_opt_tr: 'Vorhergesagtes <i>t</i><sub>R,A</sub> / <i>t</i><sub>R,B</sub>',
+        kpi_opt_wb: 'Vorhergesagtes <i>w</i><sub>b,A</sub> / <i>w</i><sub>b,B</sub>',
+        lbl_tg_min: '<i>t</i><sub>g</sub> Min (min)',
+        lbl_tg_max: '<i>t</i><sub>g</sub> Max (min)',
+        lbl_phii_min: '&phi;<sub>i</sub> Min (% B)',
+        lbl_phii_max: '&phi;<sub>i</sub> Max (% B)',
+        lbl_phif: 'Final &phi;<sub>f</sub> (% B)',
+        lbl_td: 'Verweilzeit <i>t</i><sub>d</sub> (min)',
+        lbl_tm: 'Totzeit <i>t</i><sub>m</sub> (s)',
+        lbl_rs_target: 'Ziel-<i>R</i><sub>s</sub>',
+        btn_recalc: 'Heatmap neu berechnen',
+        hm_empty: 'Schließen Sie zuerst die Modellanpassung im Tab Upload &amp; Parameter ab.',
+        hm_hover_hint: 'Bewegen Sie den Mauszeiger über eine Zelle, um <i>t</i><sub>R</sub>, <i>w</i><sub>b</sub>, <i>k</i><sub>e</sub> und <i>R</i><sub>s</sub> anzuzeigen.',
+        btn_copy_hm_png: 'Heatmap kopieren (PNG)',
+        btn_copy_1d_png: '<i>R</i><sub>s</sub> vs. <i>t</i><sub>g</sub> kopieren (PNG)',
+        math_title: 'Analytische Gleichungen & Mathematische Grundlagen',
+        math_sub: 'Exakte Drei-Regime-Neue-Kuss-Gleichungen und Auflösungsgleichung.',
+        math_s0: '0. Umrechnung der Totzeit',
+        math_s0_desc: 'Die Säulentotzeit wird in Sekunden (<i>t</i><sub>m,s</sub>) eingegeben und vor der Berechnung in Minuten umgerechnet:',
+        math_s1: '1. Isokratisches Neue-Kuss-Retentionsmodell',
+        math_s2: '2. Lineare Gradientenelution nach Neue-Kuss (Drei Regime)',
+        math_s3: '3. Peakanalyse (<i>w</i><sub>1/2</sub> und Gaußsche Basisbreite <i>w</i><sub>b</sub>)',
+        math_s3_desc: 'Im ausgewählten Bereich wird <i>w</i><sub>1/2</sub> bei 50 % der basislinienkorrigierten Peakhöhe interpoliert:',
+        math_s4: '4. Abschätzung der Gradienten-Peakbreite',
+        math_s4_desc: 'Für jede Substanz <i>c</i> werden der Effizienzfaktor &alpha;<sub>c</sub> und die Bodenzahl <i>N</i><sub>c</sub> bestimmt:',
+        math_s5: '5. Purnell- / Basislinien-Auflösungsgleichung',
+        log_title: 'Änderungsprotokoll',
+        log_sub: 'Chronologische Übersicht der Aktualisierungen.',
+        log_v106_date: '1. Dezember 2026 (v1.06)',
+        log_v106_desc: 'Ausgehend von der stabilen Basis v1.03 neu aufgebaut, um Tab-Navigationsfehler zu beheben, 7-Sprachen-Übersetzung auf alle Tabs inklusive Änderungsprotokoll ausgeweitet, „Funktionsweise“ für Studierende mit korrekten Indizes überarbeitet und TSV-Kopie durch PNG-Zwischenablage ersetzt.',
+        log_v13_date: '30. November 2026 (v1.3)',
+        log_v13_desc: 'Säulentotzeit (<i>t</i><sub>m</sub>) auf Sekunden mit automatischer Minutenumrechnung umgestellt sowie Startseite mit Hell/Dunkel-Modus und 7 Sprachen hinzugefügt.',
+        log_v12_date: '30. November 2026 (v1.2)',
+        log_v12_desc: 'Neue&ndash;Kuss-Solver mit Drei-Regime-Integration und Multi-Start-Nelder-Mead-Fit überarbeitet, Hell/Dunkel-Modus und Kopierfunktionen ergänzt.',
+        log_v11_date: '30. November 2026 (v1.1)',
+        log_v11_desc: 'Drag-and-Drop-CSV-Upload behoben, Eingabekontrast verbessert und einzelne Chromatogramm-Karten mit interaktiver Peakauswahl hinzugefügt.',
+        log_v10_date: '19. November 2026 (v1.0)',
+        log_v10_desc: 'Erster Entwurf des LC-Gradienten-Optimierers mit vier Tabs, Plotly-Diagrammen, MathJax-Gleichungen und Neue&ndash;Kuss-Modellrahmen.'
+      },
+      nl: {
+        brand_title: 'LC Gradiënt Optimalisator',
+        brand_sub: 'Neue-Kuss Retentiemodellering & Resolutie-optimalisatie',
+        nav_home: 'Start',
+        nav_upload: 'Upload & Parameters',
+        nav_heatmap: 'Heatmap & Optimalisatie',
+        nav_math: 'Analytische Formules',
+        nav_log: 'Wijzigingslog',
+        pref_title: 'Voorkeuren & Weergave',
+        pref_sub: 'Pas het thema en de taal van de interface aan voor alle tabbladen.',
+        pref_theme: 'Thema:',
+        pref_lang: 'Taal:',
+        theme_light: 'Lichte Modus',
+        theme_dark: 'Donkere Modus',
+        home_overview_title: 'Overzicht',
+        home_overview_sub: 'Gratis HPLC-gradiëntoptimalisatie op basis van het Neue–Kuss-model.',
+        home_overview_body: 'De LC Gradiënt Optimalisator vormt de brug tussen eenvoudige online rekenhulpen en dure software zoals DryLab. Upload drie of meer experimentele CSV-chromatogrammen van dezelfde twee analyten, selecteer hun pieken en laat de app het Neue&ndash;Kuss (NK)-model fitten om een 2D-resolutieheatmap (<i>R</i><sub>s</sub>) over gradiënttijd (<i>t</i><sub>g</sub>) en beginsamenstelling (&phi;<sub>i</sub>) te genereren en de snelste methode met basislijnscheiding (<i>R</i><sub>s</sub> &ge; 1.5) te vinden.',
+        home_start_title: 'Aan de Slag',
+        home_step1: 'Ga naar <strong>Upload &amp; Parameters</strong>, sleep 3+ CSV-bestanden erin en vul &phi;<sub>i</sub>, &phi;<sub>f</sub>, <i>t</i><sub>g</sub> (min), <i>t</i><sub>d</sub> (min) en dode tijd <i>t</i><sub>m</sub> (s) in.',
+        home_step2: 'Selecteer beide analytpieken in elk chromatogram met een kader en geef consistente namen (bijv. Analyte A en B) om <i>t</i><sub>R</sub>, <i>w</i><sub>1/2</sub> en <i>w</i><sub>b</sub> te bepalen.',
+        home_step3: 'Klik op <strong>Neue&ndash;Kuss Model Fitten &amp; Heatmap Genereren</strong> om <i>k</i><sub>w</sub>, <i>S</i><sub>1</sub> en <i>S</i><sub>2</sub> per stof te bepalen.',
+        home_step4: 'Open <strong>Heatmap &amp; Optimalisatie</strong> om <i>R</i><sub>s</sub> over <i>t</i><sub>g</sub> en &phi;<sub>i</sub> te bekijken, de kortste <i>t</i><sub>g</sub> met <i>R</i><sub>s</sub> &ge; 1.5 te vinden en de heatmap als PNG te kopiëren.',
+        cta_upload: 'Ga naar Upload & Parameters',
+        cta_demo: 'Laad 3 Demo-chromatogrammen',
+        home_works_title: 'Hoe het Werkt',
+        home_works_t1: '1. Waarom Gradiëntelutie Belangrijk Is',
+        home_works_p1: 'Bij omgekeerde-fase HPLC laat het verhogen van het organisch oplosmiddel (&phi;) van &phi;<sub>i</sub> naar &phi;<sub>f</sub> over gradiënttijd <i>t</i><sub>g</sub> sterk weerhouden moleculen sneller elueren en worden pieken scherper. Steilere gradiënten (korte <i>t</i><sub>g</sub>) besparen tijd, terwijl vlakkere (lange <i>t</i><sub>g</sub>) de scheiding meestal verbeteren.',
+        home_works_t2: '2. Uw Verkennende Runs Meten',
+        home_works_p2: 'Wanneer u een piek selecteert in uw 3+ chromatogrammen, bepaalt de app de retentietijd (<i>t</i><sub>R</sub>), meet de breedte op halve hoogte (<i>w</i><sub>1/2</sub>) en rekent deze om naar de Gaussische basisbreedte (<i>w</i><sub>b</sub> &approx; 1.6986 &times; <i>w</i><sub>1/2</sub>). De dode tijd (<i>t</i><sub>m</sub>) in seconden wordt automatisch naar minuten omgerekend.',
+        home_works_t3: '3. Het Neue&ndash;Kuss (NK)-Model Fitten',
+        home_works_p3: 'Omdat retentie niet-lineair afneemt bij meer organisch oplosmiddel, fit de app de experimentele <i>t</i><sub>R</sub>-waarden aan drie fysische parameters: <i>k</i><sub>w</sub> (retentie in zuiver water), <i>S</i><sub>1</sub> (afnamesnelheid van retentie) en <i>S</i><sub>2</sub> (kromming), inclusief verblijftijd (<i>t</i><sub>d</sub>), lineaire gradiënt en eindplateau.',
+        home_works_t4: '4. Resolutie Voorspellen &amp; Snelste Methode Vinden',
+        home_works_p4: 'Met de gefitte parameters en het schijnbare schotelgetal (<i>N</i>) simuleert de app honderden combinaties van <i>t</i><sub>g</sub> en &phi;<sub>i</sub>, berekent <i>R</i><sub>s</sub> = 2|<i>t</i><sub>R,a</sub> &minus; <i>t</i><sub>R,b</sub>| / (<i>w</i><sub>b,a</sub> + <i>w</i><sub>b,b</sub>) en markeert de kortste gradiënttijd met <i>R</i><sub>s</sub> &ge; 1.5.',
+        upload_title: 'Upload Experimentele LC-Chromatogrammen (.csv)',
+        upload_sub: 'Upload 3+ gradiëntruns van dezelfde twee analyten met afzonderlijke methodeparameters.',
+        drop_title: 'Sleep CSV-chromatogrammen hierheen',
+        drop_sub: 'Ondersteunt komma-, puntkomma- of tabgescheiden bestanden met (Tijd, Signaal)-kolommen.',
+        btn_browse: 'CSV-bestanden kiezen',
+        peaks_title: 'Geëxtraheerde Piekgegevens & Neue-Kuss Fit',
+        peaks_sub: 'Label dezelfde twee analyten in minstens 3 chromatogrammen en fit <i>k</i><sub>w</sub>, <i>S</i><sub>1</sub> en <i>S</i><sub>2</sub>.',
+        btn_fit: 'Neue-Kuss Model Fitten & Heatmap Genereren',
+        th_file: 'Bestandsnaam',
+        th_analyte: 'Analyt',
+        th_plate: 'Schijnbaar Schotelgetal N',
+        th_error: 'Fout (min)',
+        th_regime: 'Regime',
+        peaks_empty: 'Nog geen pieken gelabeld. Upload CSV-bestanden (of laad demodata) en sleep een kader over elke piek.',
+        nk_params_title: 'Gefitte Neue-Kuss Parameters',
+        btn_copy_nk: 'NK-parameters kopiëren',
+        nk_diag_title: 'Experimentele vs. Voorspelde <i>t</i><sub>R</sub> Diagnostiek',
+        hm_title: 'Resolutieheatmap & Gradiënttijd-optimalisatie',
+        hm_sub: 'Berekent theoretische resolutie <i>R</i><sub>s</sub> over <i>t</i><sub>g</sub> en &phi;<sub>i</sub> met de gefitte Neue&ndash;Kuss-parameters.',
+        hm_awaiting: 'Wacht op NK-fit',
+        opt_title: 'Geoptimaliseerde Methode (Kortste <i>t</i><sub>g</sub> met <i>R</i><sub>s</sub> &ge; <i>R</i><sub>s,doel</sub>)',
+        opt_sub: 'Automatisch geselecteerd uit het 2D-resolutieraster.',
+        btn_copy_opt: 'Geoptimaliseerde Methode Kopiëren',
+        kpi_opt_tg: 'Optimale <i>t</i><sub>g</sub>',
+        kpi_opt_phi: 'Optimale &phi;<sub>i</sub> &rarr; &phi;<sub>f</sub>',
+        kpi_opt_rs: 'Voorspelde <i>R</i><sub>s</sub>',
+        kpi_opt_tr: 'Voorspelde <i>t</i><sub>R,A</sub> / <i>t</i><sub>R,B</sub>',
+        kpi_opt_wb: 'Voorspelde <i>w</i><sub>b,A</sub> / <i>w</i><sub>b,B</sub>',
+        lbl_tg_min: '<i>t</i><sub>g</sub> Min (min)',
+        lbl_tg_max: '<i>t</i><sub>g</sub> Max (min)',
+        lbl_phii_min: '&phi;<sub>i</sub> Min (% B)',
+        lbl_phii_max: '&phi;<sub>i</sub> Max (% B)',
+        lbl_phif: 'Eind &phi;<sub>f</sub> (% B)',
+        lbl_td: 'Verblijftijd <i>t</i><sub>d</sub> (min)',
+        lbl_tm: 'Dode Tijd <i>t</i><sub>m</sub> (s)',
+        lbl_rs_target: 'Doel <i>R</i><sub>s</sub>',
+        btn_recalc: 'Heatmap Herberekenen',
+        hm_empty: 'Voltooi eerst het tabblad Upload &amp; Parameters om de resolutieheatmap te bekijken.',
+        hm_hover_hint: 'Beweeg over een cel om <i>t</i><sub>R</sub>, <i>w</i><sub>b</sub>, <i>k</i><sub>e</sub> en <i>R</i><sub>s</sub> te inspecteren.',
+        btn_copy_hm_png: 'Kopieer Heatmap (PNG)',
+        btn_copy_1d_png: 'Kopieer <i>R</i><sub>s</sub> vs. <i>t</i><sub>g</sub> (PNG)',
+        math_title: 'Analytische Formules & Wiskundig Kader',
+        math_sub: 'Exacte drie-regime Neue-Kuss-vergelijkingen en resolutieformule.',
+        math_s0: '0. Eenheidsconversie Dode Tijd',
+        math_s0_desc: 'Kolomdode tijd wordt ingevoerd in seconden (<i>t</i><sub>m,s</sub>) en omgezet naar minuten vóór berekening:',
+        math_s1: '1. Neue-Kuss Isocratisch Retentiemodel',
+        math_s2: '2. Neue-Kuss Lineaire Gradiëntelutie (Drie Regimes)',
+        math_s3: '3. Piekanalyse (<i>w</i><sub>1/2</sub> en Gaussische Basisbreedte <i>w</i><sub>b</sub>)',
+        math_s3_desc: 'Binnen het geselecteerde gebied wordt <i>w</i><sub>1/2</sub> geïnterpoleerd op 50% van de basislijngecorrigeerde piekhoogte:',
+        math_s4: '4. Schatting van Gradiëntpiekbreedte',
+        math_s4_desc: 'Voor elke stof <i>c</i> worden de efficiëntiefactor &alpha;<sub>c</sub> en het schotelgetal <i>N</i><sub>c</sub> bepaald:',
+        math_s5: '5. Purnell / Basislijnresolutievergelijking',
+        log_title: 'Wijzigingslog',
+        log_sub: 'Chronologisch overzicht van updates.',
+        log_v106_date: '1 december 2026 (v1.06)',
+        log_v106_desc: 'Opnieuw opgebouwd vanaf de stabiele v1.03-basis om tabnavigatie te herstellen, 7-talenvertaling uitgebreid naar alle tabbladen inclusief het wijzigingslog, "Hoe het Werkt" herschreven voor bachelorstudenten met subschriften en TSV-kopie vervangen door PNG-klembordexport.',
+        log_v13_date: '30 november 2026 (v1.3)',
+        log_v13_desc: 'Kolomdode tijd (<i>t</i><sub>m</sub>) gewijzigd naar seconden met automatische omrekening naar minuten, en startpagina met licht/donker thema en 7 talen toegevoegd.',
+        log_v12_date: '30 november 2026 (v1.2)',
+        log_v12_desc: 'Neue&ndash;Kuss-oplosser herzien met drie-regime integratie en multi-start Nelder-Mead-fit, plus licht/donker modus en kopieerknoppen.',
+        log_v11_date: '30 november 2026 (v1.1)',
+        log_v11_desc: 'Drag-and-drop CSV-upload gerepareerd, invoercontrast verbeterd en afzonderlijke chromatogramkaarten met interactieve piekselectie toegevoegd.',
+        log_v10_date: '19 november 2026 (v1.0)',
+        log_v10_desc: 'Eerste versie van de LC Gradiënt Optimalisator gemaakt met vier tabbladen, Plotly-grafieken, MathJax-formules en het Neue&ndash;Kuss-model.'
+      },
+      vi: {
+        brand_title: 'Tối Ưu Hóa Gradient LC',
+        brand_sub: 'Mô Hình Lưu Giữ Neue-Kuss & Tối Ưu Độ Phân Giải',
+        nav_home: 'Trang Chủ',
+        nav_upload: 'Tải Lên & Thông Số',
+        nav_heatmap: 'Bản Đồ Nhiệt & Tối Ưu',
+        nav_math: 'Biểu Thức Giải Tích',
+        nav_log: 'Nhật Ký Thay Đổi',
+        pref_title: 'Tùy Chọn & Hiển Thị',
+        pref_sub: 'Tùy chỉnh giao diện sáng/tối và ngôn ngữ cho toàn bộ ứng dụng.',
+        pref_theme: 'Giao diện:',
+        pref_lang: 'Ngôn ngữ:',
+        theme_light: 'Chế Độ Sáng',
+        theme_dark: 'Chế Độ Tối',
+        home_overview_title: 'Tổng Quan',
+        home_overview_sub: 'Nền tảng phát triển phương pháp gradient HPLC mã nguồn mở theo mô hình Neue–Kuss.',
+        home_overview_body: 'Ứng dụng Tối Ưu Hóa Gradient LC là công cụ hóa phân tích miễn phí chạy trên trình duyệt, kết nối giữa các công cụ tính cơ bản và phần mềm thương mại như DryLab. Tải lên từ 3 sắc ký đồ CSV thực nghiệm trở lên của cùng hai chất phân tích, chọn pic để ứng dụng khớp mô hình Neue&ndash;Kuss (NK) và tạo bản đồ nhiệt 2D độ phân giải (<i>R</i><sub>s</sub>) theo thời gian gradient (<i>t</i><sub>g</sub>) và thành phần ban đầu (&phi;<sub>i</sub>), giúp tìm phương pháp nhanh nhất đạt tách đường nền (<i>R</i><sub>s</sub> &ge; 1.5).',
+        home_start_title: 'Hướng Dẫn Bắt Đầu',
+        home_step1: 'Mở tab <strong>Tải Lên &amp; Thông Số</strong>, kéo thả từ 3 tệp CSV trở lên và nhập &phi;<sub>i</sub>, &phi;<sub>f</sub>, <i>t</i><sub>g</sub> (phút), <i>t</i><sub>d</sub> (phút) và thời gian chết cột <i>t</i><sub>m</sub> (giây).',
+        home_step2: 'Kéo khung ngang chọn hai pic chất phân tích trên mỗi sắc ký đồ và đặt tên thống nhất (ví dụ: Analyte A và Analyte B) để trích xuất <i>t</i><sub>R</sub>, <i>w</i><sub>1/2</sub> và <i>w</i><sub>b</sub>.',
+        home_step3: 'Nhấn <strong>Khớp Mô Hình Neue&ndash;Kuss &amp; Tạo Bản Đồ Nhiệt</strong> để tính <i>k</i><sub>w</sub>, <i>S</i><sub>1</sub>, <i>S</i><sub>2</sub> cho từng chất và kiểm tra sai số.',
+        home_step4: 'Chuyển sang <strong>Bản Đồ Nhiệt &amp; Tối Ưu</strong> để xem <i>R</i><sub>s</sub> theo <i>t</i><sub>g</sub> và &phi;<sub>i</sub>, xác định <i>t</i><sub>g</sub> ngắn nhất có <i>R</i><sub>s</sub> &ge; 1.5 và sao chép bản đồ nhiệt dưới dạng PNG.',
+        cta_upload: 'Đến Tải Lên & Thông Số',
+        cta_demo: 'Tải 3 Sắc Ký Đồ Mẫu',
+        home_works_title: 'Nguyên Lý Hoạt Động',
+        home_works_t1: '1. Vai Trò Của Rửa Giải Gradient',
+        home_works_p1: 'Trong HPLC pha đảo, tăng dung môi hữu cơ (&phi;) từ &phi;<sub>i</sub> đến &phi;<sub>f</sub> trong thời gian gradient <i>t</i><sub>g</sub> giúp đẩy các phân tử lưu giữ mạnh ra khỏi cột nhanh hơn và làm pic nhọn hơn. Gradient dốc (<i>t</i><sub>g</sub> ngắn) tiết kiệm thời gian, còn gradient thoai thoải (<i>t</i><sub>g</sub> dài) thường tăng độ phân giải.',
+        home_works_t2: '2. Đo Đạc Các Lần Chạy Thăm Dò',
+        home_works_p2: 'Khi chọn pic trên 3+ sắc ký đồ thăm dò, ứng dụng xác định thời gian lưu (<i>t</i><sub>R</sub>), đo độ rộng tại nửa chiều cao (<i>w</i><sub>1/2</sub>) và quy đổi sang độ rộng đáy Gauss (<i>w</i><sub>b</sub> &approx; 1.6986 &times; <i>w</i><sub>1/2</sub>). Thời gian chết cột (<i>t</i><sub>m</sub>) nhập theo giây được tự động đổi sang phút.',
+        home_works_t3: '3. Khớp Mô Hình Neue&ndash;Kuss (NK)',
+        home_works_p3: 'Vì độ lưu giữ giảm phi tuyến khi tăng dung môi hữu cơ, ứng dụng khớp các giá trị <i>t</i><sub>R</sub> thực nghiệm theo ba thông số vật lý: <i>k</i><sub>w</sub> (độ bám cột trong nước tinh khiết), <i>S</i><sub>1</sub> (tốc độ giảm lưu giữ) và <i>S</i><sub>2</sub> (độ cong), tính đủ cả 3 giai đoạn: thời gian trễ (<i>t</i><sub>d</sub>), gradient tuyến tính và giữ sau gradient.',
+        home_works_t4: '4. Dự Đoán Độ Phân Giải &amp; Tìm Phương Pháp Nhanh Nhất',
+        home_works_p4: 'Từ các thông số đã khớp và số đĩa lý thuyết biểu kiến (<i>N</i>), ứng dụng mô phỏng hàng trăm tổ hợp <i>t</i><sub>g</sub> và &phi;<sub>i</sub>, tính <i>R</i><sub>s</sub> = 2|<i>t</i><sub>R,a</sub> &minus; <i>t</i><sub>R,b</sub>| / (<i>w</i><sub>b,a</sub> + <i>w</i><sub>b,b</sub>) và đánh dấu <i>t</i><sub>g</sub> ngắn nhất đạt tách đường nền (<i>R</i><sub>s</sub> &ge; 1.5).',
+        upload_title: 'Tải Lên Sắc Ký Đồ Gradient Thực Nghiệm (.csv)',
+        upload_sub: 'Tải lên từ 3 lần chạy gradient trở lên chứa cùng hai chất phân tích với thông số độc lập cho từng tệp.',
+        drop_title: 'Kéo & Thả Tệp CSV Sắc Ký Đồ Vào Đây',
+        drop_sub: 'Hỗ trợ tệp phân tách bằng dấu phẩy, chấm phẩy hoặc tab với cột (Thời gian, Tín hiệu).',
+        btn_browse: 'Chọn Tệp CSV',
+        peaks_title: 'Dữ Liệu Pic & Khớp Mô Hình Neue-Kuss',
+        peaks_sub: 'Đặt tên cho cùng hai chất phân tích trên ít nhất 3 sắc ký đồ rồi khớp <i>k</i><sub>w</sub>, <i>S</i><sub>1</sub> và <i>S</i><sub>2</sub>.',
+        btn_fit: 'Khớp Mô Hình Neue-Kuss & Tạo Bản Đồ Nhiệt',
+        th_file: 'Tên Tệp',
+        th_analyte: 'Chất Phân Tích',
+        th_plate: 'Số Đĩa Biểu Kiến N',
+        th_error: 'Sai Số (phút)',
+        th_regime: 'Chế Độ',
+        peaks_empty: 'Chưa có pic nào được gắn nhãn. Hãy tải tệp CSV (hoặc dữ liệu mẫu) và kéo khung chọn từng pic.',
+        nk_params_title: 'Thông Số Neue-Kuss Đã Khớp',
+        btn_copy_nk: 'Sao Chép Thông Số NK',
+        nk_diag_title: 'So Sánh <i>t</i><sub>R</sub> Thực Nghiệm &amp; Dự Đoán',
+        hm_title: 'Bản Đồ Nhiệt Độ Phân Giải & Tối Ưu tg',
+        hm_sub: 'Đánh giá độ phân giải lý thuyết <i>R</i><sub>s</sub> theo <i>t</i><sub>g</sub> và &phi;<sub>i</sub> từ các thông số Neue&ndash;Kuss.',
+        hm_awaiting: 'Đang Chờ Khớp NK',
+        opt_title: 'Phương Pháp Tối Ưu (<i>t</i><sub>g</sub> ngắn nhất với <i>R</i><sub>s</sub> &ge; <i>R</i><sub>s,mục tiêu</sub>)',
+        opt_sub: 'Tự động chọn từ lưới độ phân giải 2D.',
+        btn_copy_opt: 'Sao Chép Phương Pháp Tối Ưu',
+        kpi_opt_tg: '<i>t</i><sub>g</sub> Tối Ưu',
+        kpi_opt_phi: '&phi;<sub>i</sub> &rarr; &phi;<sub>f</sub> Tối Ưu',
+        kpi_opt_rs: '<i>R</i><sub>s</sub> Dự Đoán',
+        kpi_opt_tr: '<i>t</i><sub>R,A</sub> / <i>t</i><sub>R,B</sub> Dự Đoán',
+        kpi_opt_wb: '<i>w</i><sub>b,A</sub> / <i>w</i><sub>b,B</sub> Dự Đoán',
+        lbl_tg_min: '<i>t</i><sub>g</sub> Nhỏ Nhất (phút)',
+        lbl_tg_max: '<i>t</i><sub>g</sub> Lớn Nhất (phút)',
+        lbl_phii_min: '&phi;<sub>i</sub> Nhỏ Nhất (% B)',
+        lbl_phii_max: '&phi;<sub>i</sub> Lớn Nhất (% B)',
+        lbl_phif: '&phi;<sub>f</sub> Cuối (% B)',
+        lbl_td: 'Thời Gian Trễ <i>t</i><sub>d</sub> (phút)',
+        lbl_tm: 'Thời Gian Chết <i>t</i><sub>m</sub> (giây)',
+        lbl_rs_target: '<i>R</i><sub>s</sub> Mục Tiêu',
+        btn_recalc: 'Tính Lại Bản Đồ Nhiệt',
+        hm_empty: 'Hoàn thành tab Tải Lên &amp; Thông Số trước để xem bản đồ nhiệt độ phân giải.',
+        hm_hover_hint: 'Di chuột qua từng ô để xem chi tiết <i>t</i><sub>R</sub>, <i>w</i><sub>b</sub>, <i>k</i><sub>e</sub> và <i>R</i><sub>s</sub>.',
+        btn_copy_hm_png: 'Sao Chép Bản Đồ Nhiệt (PNG)',
+        btn_copy_1d_png: 'Sao Chép <i>R</i><sub>s</sub> vs. <i>t</i><sub>g</sub> (PNG)',
+        math_title: 'Biểu Thức Giải Tích & Cơ Sở Toán Học',
+        math_sub: 'Phương trình Neue-Kuss 3 chế độ chính xác và công thức độ phân giải.',
+        math_s0: '0. Quy Đổi Đơn Vị Thời Gian Chết Cột',
+        math_s0_desc: 'Thời gian chết cột được nhập theo giây (<i>t</i><sub>m,s</sub>) và quy đổi sang phút trước khi tính toán:',
+        math_s1: '1. Mô Hình Lưu Giữ Đẳng Dòng Neue-Kuss',
+        math_s2: '2. Rửa Giải Gradient Tuyến Tính Neue-Kuss (3 Chế Độ)',
+        math_s3: '3. Phân Tích Pic (<i>w</i><sub>1/2</sub> và Độ Rộng Đáy Gauss <i>w</i><sub>b</sub>)',
+        math_s3_desc: 'Từ vùng đã chọn, <i>w</i><sub>1/2</sub> được nội suy tuyến tính tại 50% chiều cao cực đại đã hiệu chỉnh đường nền:',
+        math_s4: '4. Ước Lượng Độ Rộng Pic Gradient',
+        math_s4_desc: 'Với mỗi chất <i>c</i>, hệ số hiệu năng &alpha;<sub>c</sub> và số đĩa <i>N</i><sub>c</sub> được xác định từ dữ liệu thực nghiệm:',
+        math_s5: '5. Phương Trình Độ Phân Giải Purnell / Đường Nền',
+        log_title: 'Nhật Ký Thay Đổi',
+        log_sub: 'Tóm tắt theo trình tự thời gian các cập nhật của ứng dụng.',
+        log_v106_date: '1 tháng 12, 2026 (v1.06)',
+        log_v106_desc: 'Xây dựng lại từ bản ổn định v1.03 để khắc phục lỗi chuyển tab, mở rộng dịch 7 ngôn ngữ cho toàn bộ ứng dụng bao gồm Nhật Ký Thay Đổi, viết lại phần "Nguyên Lý Hoạt Động" dễ hiểu cho sinh viên với chỉ số dưới chuẩn và thay sao chép TSV bằng xuất ảnh PNG vào khay nhớ tạm.',
+        log_v13_date: '30 tháng 11, 2026 (v1.3)',
+        log_v13_desc: 'Chuyển đơn vị thời gian chết cột (<i>t</i><sub>m</sub>) sang giây với quy đổi tự động sang phút, đồng thời bổ sung Trang Chủ với chế độ Sáng/Tối và 7 ngôn ngữ.',
+        log_v12_date: '30 tháng 11, 2026 (v1.2)',
+        log_v12_desc: 'Nâng cấp bộ giải Neue&ndash;Kuss 3 chế độ và khớp Nelder-Mead đa điểm khởi đầu, thêm chế độ Sáng/Tối, bảng chẩn đoán khớp và nút sao chép kết quả.',
+        log_v11_date: '30 tháng 11, 2026 (v1.1)',
+        log_v11_desc: 'Sửa lỗi kéo thả tệp CSV, cải thiện độ tương phản ô nhập liệu và thêm thẻ sắc ký đồ riêng biệt với chọn pic tương tác.',
+        log_v10_date: '19 tháng 11, 2026 (v1.0)',
+        log_v10_desc: 'Tạo bản nháp đầu tiên của ứng dụng Tối Ưu Hóa Gradient LC với bốn tab, biểu đồ Plotly, công thức MathJax và khung mô hình Neue&ndash;Kuss.'
+      }
+    };
+
+    function setLanguage(lang) {
+      state.lang = I18N[lang] ? lang : 'en';
+      document.documentElement.lang = state.lang;
+      document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+      applyTranslations();
+    }
+
+    function applyTranslations() {
+      const dict = I18N[state.lang] || I18N.en;
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.querySelectorAll('[data-i18n-html]').forEach(el => {
+        const key = el.getAttribute('data-i18n-html');
+        if (dict[key]) el.innerHTML = dict[key];
+      });
+      const label = document.getElementById('theme-label');
+      if (label) {
+        label.textContent = state.theme === 'light' ? dict.theme_dark : dict.theme_light;
+      }
+    }
+
+    function loadDemoAndGo() {
+      loadDemoChromatograms();
+      switchTab('tab-upload');
+    }
+
+    // =========================================================================
+    // THEME TOGGLE (LIGHT / DARK MODE) & PLOTLY THEME SYNC
+    // =========================================================================
+    function getPlotlyThemeColors() {
+      const isLight = state.theme === 'light';
+      return {
+        plotBg: isLight ? '#ffffff' : '#0b1120',
+        fontColor: isLight ? '#0f172a' : '#cbd5e1',
+        titleColor: isLight ? '#0f172a' : '#f8fafc',
+        gridColor: isLight ? '#e2e8f0' : '#1e293b',
+        zeroColor: isLight ? '#cbd5e1' : '#334155',
+        lineColor: isLight ? '#0284c7' : '#38bdf8',
+        annotBg: isLight ? 'rgba(255,255,255,0.92)' : 'rgba(15,23,42,0.88)',
+        legendBg: isLight ? 'rgba(255,255,255,0.85)' : 'rgba(15,23,42,0.75)'
+      };
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', state.theme);
+
+      const dict = I18N[state.lang] || I18N.en;
+      const icon = document.getElementById('theme-icon');
+      const label = document.getElementById('theme-label');
+      if (state.theme === 'light') {
+        icon.innerHTML = '&#9790;';
+        label.textContent = dict.theme_dark;
+      } else {
+        icon.innerHTML = '&#9728;';
+        label.textContent = dict.theme_light;
+      }
+
+      state.chromatograms.forEach(c => renderChromatogramPlot(c));
+      if (state.lastHeatmap) {
+        renderHeatmapFromControls();
+      }
+    }
+
+    // =========================================================================
+    // TOAST & CLIPBOARD HELPERS (Safe for iframes, no alert/confirm)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => toast.remove(), 320);
+      }, 3400);
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      const fallbackCopy = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg, 'success');
+        } catch (err) {
+          showToast('Copy failed. Please copy manually.', 'error');
+        }
+        document.body.removeChild(ta);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast(successMsg, 'success'),
+          () => fallbackCopy()
+        );
+      } else {
+        fallbackCopy();
+      }
+    }
+
+    async function copyPlotAsPNG(plotId, fileName) {
+      const plotEl = document.getElementById(plotId);
+      if (!plotEl || !plotEl.data) {
+        showToast('Plot is not ready yet. Fit the model first.', 'warn');
+        return;
+      }
+
+      try {
+        const dataUrl = await Plotly.toImage(plotEl, {
+          format: 'png',
+          width: 1100,
+          height: 700,
+          scale: 2
+        });
+
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+
+        if (navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined') {
+          try {
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+            showToast('PNG image copied to clipboard!', 'success');
+            return;
+          } catch (clipErr) {
+            // Fall through to automatic PNG download if iframe/browser blocks image clipboard
+          }
+        }
+
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = `${fileName}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('Clipboard image access is restricted here — downloaded PNG instead.', 'info');
+      } catch (err) {
+        showToast(`Could not export PNG: ${err.message}`, 'error');
+      }
+    }
+
+    // =========================================================================
+    // TAB NAVIGATION
+    // =========================================================================
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      const panel = document.getElementById(tabId);
+      if (panel) panel.classList.add('active');
+      const btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+      if (btn) btn.classList.add('active');
+
+      setTimeout(() => {
+        if (tabId === 'tab-upload') {
+          state.chromatograms.forEach(c => {
+            const el = document.getElementById(`plot-${c.id}`);
+            if (el && el.data) Plotly.Plots.resize(el);
+          });
+        } else if (tabId === 'tab-heatmap') {
+          const hm = document.getElementById('heatmap-plot');
+          const p1d = document.getElementById('rs-1d-plot');
+          if (hm && hm.data) Plotly.Plots.resize(hm);
+          if (p1d && p1d.data) Plotly.Plots.resize(p1d);
+        }
+      }, 60);
+    }
+
+    // =========================================================================
+    // DRAG-AND-DROP & CSV UPLOAD
+    // =========================================================================
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const browseBtn = document.getElementById('browse-btn');
+    const demoBtn = document.getElementById('demo-btn');
+
+    window.addEventListener('dragover', e => e.preventDefault());
+    window.addEventListener('drop', e => e.preventDefault());
+
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.add('drag-over');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.remove('drag-over');
+      });
+    });
+
+    dropZone.addEventListener('drop', e => {
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length > 0) handleFiles(files);
+    });
+
+    dropZone.addEventListener('click', e => {
+      if (e.target === browseBtn || e.target === demoBtn) return;
+      fileInput.click();
+    });
+
+    browseBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+
+    fileInput.addEventListener('change', e => {
+      if (e.target.files && e.target.files.length > 0) {
+        handleFiles(e.target.files);
+        fileInput.value = '';
+      }
+    });
+
+    demoBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      loadDemoChromatograms();
+    });
+
+    function handleFiles(fileList) {
+      Array.from(fileList).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = parseCSV(ev.target.result);
+            if (parsed.time.length < 5) {
+              showToast(`Could not parse enough numeric rows from "${file.name}".`, 'error');
+              return;
+            }
+            addChromatogram(file.name, parsed.time, parsed.signal, null);
+            showToast(`Loaded "${file.name}" (${parsed.time.length} points).`, 'success');
+          } catch (err) {
+            showToast(`Error parsing "${file.name}": ${err.message}`, 'error');
+          }
+        };
+        reader.onerror = () => showToast(`Failed to read "${file.name}".`, 'error');
+        reader.readAsText(file);
+      });
+    }
+
+    function parseCSV(rawText) {
+      const clean = rawText.replace(/^\uFEFF/, '');
+      const lines = clean.split(/\r?\n/);
+      const time = [];
+      const signal = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        let parts;
+        if (line.includes('\t')) parts = line.split('\t');
+        else if (line.includes(';')) parts = line.split(';');
+        else parts = line.split(',');
+
+        if (parts.length < 2) continue;
+        const t = parseFloat(parts[0].trim());
+        const s = parseFloat(parts[1].trim());
+        if (Number.isFinite(t) && Number.isFinite(s)) {
+          time.push(t);
+          signal.push(s);
+        }
+      }
+      return { time, signal };
+    }
+
+    // =========================================================================
+    // EXACT 3-REGIME NEUE-KUSS (2010) GRADIENT ELUTION SOLVER
+    // =========================================================================
+    function normalizePhi(phi_i, phi_f) {
+      let pi = parseFloat(phi_i);
+      let pf = parseFloat(phi_f);
+      if (!Number.isFinite(pi) || !Number.isFinite(pf)) return { phi_i: NaN, phi_f: NaN };
+      if (pi > 1 || pf > 1) {
+        pi = pi / 100;
+        pf = pf / 100;
+      }
+      pi = Math.max(0, Math.min(1, pi));
+      pf = Math.max(0, Math.min(1, pf));
+      return { phi_i: pi, phi_f: pf };
+    }
+
+    function nkIsocraticK(kw, S1, S2, phi) {
+      const denom = 1 + S2 * phi;
+      if (denom <= 1e-4 || kw <= 0) return 1e12;
+      const u = (S1 * phi) / denom;
+      if (u > 500) return 1e-200;
+      if (u < -500) return 1e200;
+      return kw * denom * denom * Math.exp(-u);
+    }
+
+    function safeLogExpPlusVal(a, b) {
+      const lnB = Math.log(b);
+      if (a > lnB) {
+        return a + Math.log(1 + Math.exp(lnB - a));
+      } else {
+        return lnB + Math.log(1 + Math.exp(a - lnB));
+      }
+    }
+
+    function predictNKGradient(kw, S1, S2, phi_i_raw, phi_f_raw, tg, td, tm) {
+      const { phi_i, phi_f } = normalizePhi(phi_i_raw, phi_f_raw);
+      if (!Number.isFinite(phi_i) || !Number.isFinite(phi_f) || tg <= 0 || tm <= 0 || td < 0) {
+        return { tR: NaN, phi_e: NaN, k_e: NaN, regime: 'Invalid' };
+      }
+      if (kw <= 0 || S1 <= 0 || 1 + S2 * phi_i <= 1e-4 || 1 + S2 * phi_f <= 1e-4) {
+        return { tR: NaN, phi_e: NaN, k_e: NaN, regime: 'Invalid' };
+      }
+
+      const B = (phi_f - phi_i) / tg;
+      const ki = nkIsocraticK(kw, S1, S2, phi_i);
+      const F_dwell = td / (tm * ki);
+
+      if (F_dwell >= 1.0 || B <= 1e-9) {
+        return {
+          tR: tm * (1 + ki),
+          phi_e: phi_i,
+          k_e: ki,
+          regime: 'Dwell'
+        };
+      }
+
+      const ui = (S1 * phi_i) / (1 + S2 * phi_i);
+      const uf = (S1 * phi_f) / (1 + S2 * phi_f);
+      const denomGrad = B * tm * kw * S1;
+
+      let elutesInGradient = false;
+      let F_grad = Infinity;
+
+      if (uf > 500) {
+        elutesInGradient = true;
+      } else {
+        const expDiff = Math.exp(uf) - Math.exp(ui);
+        F_grad = expDiff / denomGrad;
+        if (F_dwell + F_grad >= 1.0) {
+          elutesInGradient = true;
+        }
+      }
+
+      if (elutesInGradient) {
+        const C = denomGrad * (1.0 - F_dwell);
+        const L = safeLogExpPlusVal(ui, Math.max(C, 1e-300));
+        const denomPhi = S1 - L * S2;
+        if (denomPhi <= 1e-6) {
+          const kf = nkIsocraticK(kw, S1, S2, phi_f);
+          return { tR: tm + td + tg, phi_e: phi_f, k_e: kf, regime: 'Gradient' };
+        }
+        let phi_e = L / denomPhi;
+        phi_e = Math.max(phi_i, Math.min(phi_f, phi_e));
+        const tR = tm + td + (phi_e - phi_i) / B;
+        const k_e = nkIsocraticK(kw, S1, S2, phi_e);
+        return { tR, phi_e, k_e, regime: 'Gradient' };
+      } else {
+        const kf = nkIsocraticK(kw, S1, S2, phi_f);
+        const rem = Math.max(0, 1.0 - F_dwell - F_grad);
+        const tR = tm + td + tg + rem * tm * kf;
+        return { tR, phi_e: phi_f, k_e: kf, regime: 'Post-Grad Hold' };
+      }
+    }
+
+    // =========================================================================
+    // REALISTIC DEMO CHROMATOGRAMS GENERATOR
+    // =========================================================================
+    function loadDemoChromatograms() {
+      const compA = { kw: 180, S1: 18, S2: 0.45, N: 8500 };
+      const compB = { kw: 420, S1: 22, S2: 0.35, N: 9000 };
+
+      const runs = [
+        { name: 'Demo_Run1_tg5min.csv', phi_i: 5, phi_f: 95, tg: 5, td: 0.5, tmSec: 48 },
+        { name: 'Demo_Run2_tg12min.csv', phi_i: 5, phi_f: 95, tg: 12, td: 0.5, tmSec: 48 },
+        { name: 'Demo_Run3_tg25min.csv', phi_i: 5, phi_f: 95, tg: 25, td: 0.5, tmSec: 48 }
+      ];
+
+      runs.forEach(run => {
+        const tmMin = run.tmSec / 60;
+        const resA = predictNKGradient(compA.kw, compA.S1, compA.S2, run.phi_i, run.phi_f, run.tg, run.td, tmMin);
+        const resB = predictNKGradient(compB.kw, compB.S1, compB.S2, run.phi_i, run.phi_f, run.tg, run.td, tmMin);
+
+        const wbA = (4 * tmMin / Math.sqrt(compA.N)) * (1 + resA.k_e);
+        const wbB = (4 * tmMin / Math.sqrt(compB.N)) * (1 + resB.k_e);
+        const sigmaA = wbA / 4;
+        const sigmaB = wbB / 4;
+
+        const maxT = Math.max(run.tg + 2, Math.max(resA.tR, resB.tR) + 3);
+        const nPts = 900;
+        const dt = maxT / nPts;
+        const time = [];
+        const signal = [];
+
+        for (let i = 0; i <= nPts; i++) {
+          const t = i * dt;
+          const baseline = 1.5 + 0.08 * t;
+          const peakA = 135 * Math.exp(-0.5 * Math.pow((t - resA.tR) / sigmaA, 2));
+          const peakB = 110 * Math.exp(-0.5 * Math.pow((t - resB.tR) / sigmaB, 2));
+          const noise = (Math.random() - 0.5) * 0.6;
+          time.push(Number(t.toFixed(4)));
+          signal.push(Number((baseline + peakA + peakB + noise).toFixed(4)));
+        }
+
+        addChromatogram(run.name, time, signal, {
+          phi_i: String(run.phi_i),
+          phi_f: String(run.phi_f),
+          tg: String(run.tg),
+          td: String(run.td),
+          tm: String(run.tmSec)
+        });
+      });
+
+      showToast('Loaded 3 realistic demo chromatograms (tm = 48 s). Drag a box over each peak to label Analyte A & Analyte B!', 'success');
+    }
+
+    // =========================================================================
+    // CHROMATOGRAM CARD MANAGEMENT
+    // =========================================================================
+    function addChromatogram(fileName, time, signal, initialParams) {
+      const id = state.nextId++;
+      const params = initialParams || { phi_i: '', phi_f: '', tg: '', td: '', tm: '' };
+      const chrom = {
+        id,
+        fileName,
+        time,
+        signal,
+        params,
+        peaks: [],
+        dragMode: 'select',
+        pendingSelection: null
+      };
+      state.chromatograms.push(chrom);
+      renderChromatogramCard(chrom);
+      updateUploadBadge();
+      updatePeakSummaryTable();
+    }
+
+    function removeChromatogram(id) {
+      state.chromatograms = state.chromatograms.filter(c => c.id !== id);
+      const card = document.getElementById(`chrom-card-${id}`);
+      if (card) card.remove();
+      updateUploadBadge();
+      updatePeakSummaryTable();
+      showToast('Chromatogram removed.', 'info');
+    }
+
+    function updateUploadBadge() {
+      const n = state.chromatograms.length;
+      const badge = document.getElementById('upload-count-badge');
+      badge.textContent = `${n} File${n === 1 ? '' : 's'} Uploaded`;
+      badge.className = n >= 3 ? 'badge badge-emerald' : 'badge badge-cyan';
+    }
+
+    function renderChromatogramCard(chrom) {
+      const container = document.getElementById('chromatograms-container');
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.id = `chrom-card-${chrom.id}`;
+
+      card.innerHTML = `
+        <div class="card-header">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span class="badge badge-cyan mono" style="font-size:0.82rem;">${escapeHtml(chrom.fileName)}</span>
+            <span class="muted">${chrom.time.length} pts</span>
+            <span class="badge badge-amber" id="status-badge-${chrom.id}">0/2 Peaks Labeled</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm btn-mode-active" id="mode-select-${chrom.id}" onclick="setPlotMode(${chrom.id}, 'select')">Box Select Peak</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="mode-zoom-${chrom.id}" onclick="setPlotMode(${chrom.id}, 'zoom')">Zoom / Pan</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="removeChromatogram(${chrom.id})" title="Remove chromatogram">&times; Remove</button>
+          </div>
+        </div>
+
+        <div class="param-grid">
+          <div>
+            <label class="field-label">Initial %B (&phi;<sub>i</sub>)</label>
+            <input type="number" step="any" placeholder="e.g. 5" value="${escapeHtml(chrom.params.phi_i)}"
+                   oninput="updateChromParam(${chrom.id}, 'phi_i', this.value)" />
+          </div>
+          <div>
+            <label class="field-label">Final %B (&phi;<sub>f</sub>)</label>
+            <input type="number" step="any" placeholder="e.g. 95" value="${escapeHtml(chrom.params.phi_f)}"
+                   oninput="updateChromParam(${chrom.id}, 'phi_f', this.value)" />
+          </div>
+          <div>
+            <label class="field-label">Gradient Time <i>t</i><sub>g</sub> (min)</label>
+            <input type="number" step="any" placeholder="e.g. 10" value="${escapeHtml(chrom.params.tg)}"
+                   oninput="updateChromParam(${chrom.id}, 'tg', this.value)" />
+          </div>
+          <div>
+            <label class="field-label">Dwell Time <i>t</i><sub>d</sub> (min)</label>
+            <input type="number" step="any" placeholder="e.g. 0.5" value="${escapeHtml(chrom.params.td)}"
+                   oninput="updateChromParam(${chrom.id}, 'td', this.value)" />
+          </div>
+          <div>
+            <label class="field-label">Dead Time <i>t</i><sub>m</sub> (s)</label>
+            <input type="number" step="any" placeholder="e.g. 48" value="${escapeHtml(chrom.params.tm)}"
+                   oninput="updateChromParam(${chrom.id}, 'tm', this.value)" />
+          </div>
+        </div>
+        <div class="muted" style="font-size: 0.75rem; margin-bottom: 12px;">
+          Enter mobile phase compositions as %B (0–100) or volume fraction (0–1); values are automatically normalized.
+        </div>
+
+        <div id="plot-${chrom.id}" class="plot-box"></div>
+
+        <!-- Inline Peak Naming Bar -->
+        <div id="naming-bar-${chrom.id}" class="peak-naming-bar">
+          <div class="peak-metrics-row mono" id="naming-metrics-${chrom.id}"></div>
+          <div class="peak-naming-controls">
+            <div style="flex: 1; min-width: 180px;">
+              <input type="text" id="peak-name-input-${chrom.id}" placeholder="e.g. Analyte A" value="" />
+            </div>
+            <button type="button" class="btn btn-emerald btn-sm" onclick="confirmPeakLabel(${chrom.id})">Save Peak</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="cancelPeakSelection(${chrom.id})">Cancel</button>
+          </div>
+          <div id="quick-pills-${chrom.id}" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top: 8px;"></div>
+        </div>
+
+        <!-- Compact Per-Card Peak Summary Table -->
+        <div id="card-peaks-table-${chrom.id}" style="margin-top: 12px; display:none;"></div>
+      `;
+
+      container.appendChild(card);
+      renderChromatogramPlot(chrom);
+    }
+
+    function updateChromParam(id, field, value) {
+      const chrom = state.chromatograms.find(c => c.id === id);
+      if (!chrom) return;
+      chrom.params[field] = value;
+      updatePeakSummaryTable();
+    }
+
+    function setPlotMode(id, mode) {
+      const chrom = state.chromatograms.find(c => c.id === id);
+      if (!chrom) return;
+      chrom.dragMode = mode;
+      document.getElementById(`mode-select-${id}`).classList.toggle('btn-mode-active', mode === 'select');
+      document.getElementById(`mode-zoom-${id}`).classList.toggle('btn-mode-active', mode === 'zoom');
+      const plotEl = document.getElementById(`plot-${id}`);
+      if (plotEl && plotEl.data) {
+        Plotly.relayout(plotEl, { dragmode: mode, selectdirection: 'h' });
+      }
+    }
+
+    // =========================================================================
+    // PLOTLY CHROMATOGRAM RENDERING & INTERACTIVE PEAK SELECTION
+    // =========================================================================
+    function renderChromatogramPlot(chrom) {
+      const plotEl = document.getElementById(`plot-${chrom.id}`);
+      if (!plotEl) return;
+      const tc = getPlotlyThemeColors();
+
+      const traces = [
+        {
+          x: chrom.time,
+          y: chrom.signal,
+          type: 'scatter',
+          mode: 'lines',
+          name: 'Signal',
+          line: { color: tc.lineColor, width: 1.8 }
+        }
+      ];
+
+      const shapes = [];
+      const annotations = [];
+
+      chrom.peaks.forEach((pk, idx) => {
+        const color = PEAK_COLORS[idx % PEAK_COLORS.length];
+        shapes.push({
+          type: 'rect',
+          xref: 'x',
+          yref: 'paper',
+          x0: pk.x0,
+          x1: pk.x1,
+          y0: 0,
+          y1: 1,
+          fillcolor: color,
+          opacity: 0.16,
+          line: { color, width: 1 }
+        });
+
+        traces.push({
+          x: [pk.tr],
+          y: [pk.apexY],
+          type: 'scatter',
+          mode: 'markers',
+          name: pk.name,
+          marker: { color, size: 9, line: { color: '#ffffff', width: 1.5 } },
+          showlegend: false
+        });
+
+        annotations.push({
+          x: pk.tr,
+          y: pk.apexY,
+          text: `<b>${escapeHtml(pk.name)}</b><br>tR=${pk.tr.toFixed(2)}`,
+          showarrow: true,
+          arrowhead: 2,
+          ax: 0,
+          ay: -34,
+          font: { color: tc.titleColor, size: 11 },
+          bgcolor: tc.annotBg,
+          bordercolor: color,
+          borderwidth: 1
+        });
+      });
+
+      const layout = {
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: tc.plotBg,
+        font: { color: tc.fontColor, size: 12 },
+        margin: { t: 22, r: 20, b: 44, l: 58 },
+        xaxis: { title: 'Time (min)', gridcolor: tc.gridColor, zerolinecolor: tc.zeroColor },
+        yaxis: { title: 'Signal', gridcolor: tc.gridColor, zerolinecolor: tc.zeroColor },
+        dragmode: chrom.dragMode,
+        selectdirection: 'h',
+        shapes,
+        annotations,
+        showlegend: false
+      };
+
+      Plotly.newPlot(plotEl, traces, layout, {
+        responsive: true,
+        displaylogo: false,
+        modeBarButtonsToRemove: ['lasso2d', 'autoScale2d']
+      });
+
+      plotEl.on('plotly_selected', eventData => {
+        if (!eventData || !eventData.range || !eventData.range.x) return;
+        const [x0, x1] = eventData.range.x[0] <= eventData.range.x[1]
+          ? eventData.range.x
+          : [eventData.range.x[1], eventData.range.x[0]];
+
+        const stats = analyzePeakRegion(chrom.time, chrom.signal, x0, x1);
+        if (!stats) {
+          showToast('Selected region has too few points or no distinct peak.', 'warn');
+          return;
+        }
+        chrom.pendingSelection = stats;
+        openPeakNamingBar(chrom);
+      });
+    }
+
+    function analyzePeakRegion(time, signal, x0, x1) {
+      const pts = [];
+      for (let i = 0; i < time.length; i++) {
+        if (time[i] >= x0 && time[i] <= x1) pts.push({ t: time[i], y: signal[i] });
+      }
+      if (pts.length < 3) return null;
+
+      const first = pts[0];
+      const last = pts[pts.length - 1];
+      const dtSpan = last.t - first.t;
+      const baselineAt = t => dtSpan > 0 ? first.y + ((last.y - first.y) * (t - first.t)) / dtSpan : first.y;
+
+      let maxIdx = 0;
+      let maxCorr = -Infinity;
+      for (let i = 0; i < pts.length; i++) {
+        const corr = pts[i].y - baselineAt(pts[i].t);
+        if (corr > maxCorr) {
+          maxCorr = corr;
+          maxIdx = i;
+        }
+      }
+      if (maxCorr <= 0) return null;
+
+      const apex = pts[maxIdx];
+      const halfHeight = maxCorr * 0.5;
+
+      let tLeft = pts[0].t;
+      for (let i = maxIdx; i > 0; i--) {
+        const cCurr = pts[i].y - baselineAt(pts[i].t);
+        const cPrev = pts[i - 1].y - baselineAt(pts[i - 1].t);
+        if (cCurr >= halfHeight && cPrev <= halfHeight) {
+          const frac = (cCurr - cPrev) !== 0 ? (halfHeight - cPrev) / (cCurr - cPrev) : 0.5;
+          tLeft = pts[i - 1].t + frac * (pts[i].t - pts[i - 1].t);
+          break;
+        }
+      }
+
+      let tRight = pts[pts.length - 1].t;
+      for (let i = maxIdx; i < pts.length - 1; i++) {
+        const cCurr = pts[i].y - baselineAt(pts[i].t);
+        const cNext = pts[i + 1].y - baselineAt(pts[i + 1].t);
+        if (cCurr >= halfHeight && cNext <= halfHeight) {
+          const frac = (cCurr - cNext) !== 0 ? (cCurr - halfHeight) / (cCurr - cNext) : 0.5;
+          tRight = pts[i].t + frac * (pts[i + 1].t - pts[i].t);
+          break;
+        }
+      }
+
+      const wHalf = Math.max(0.001, tRight - tLeft);
+      const wb = 1.6986 * wHalf;
+      return { x0, x1, tr: apex.t, apexY: apex.y, wHalf, wb };
+    }
+
+    function openPeakNamingBar(chrom) {
+      const bar = document.getElementById(`naming-bar-${chrom.id}`);
+      const metrics = document.getElementById(`naming-metrics-${chrom.id}`);
+      const input = document.getElementById(`peak-name-input-${chrom.id}`);
+      const pills = document.getElementById(`quick-pills-${chrom.id}`);
+      const s = chrom.pendingSelection;
+
+      metrics.innerHTML = `
+        <span><strong style="color:var(--accent-cyan);">t_R:</strong> ${s.tr.toFixed(4)} min</span>
+        <span><strong style="color:var(--accent-emerald);">w_1/2:</strong> ${s.wHalf.toFixed(4)} min</span>
+        <span><strong style="color:var(--accent-amber);">w_b (Gaussian):</strong> ${s.wb.toFixed(4)} min</span>
+      `;
+
+      const existingNames = getAllUniqueAnalyteNames();
+      if (existingNames.length > 0) {
+        pills.innerHTML = `<span class="muted" style="font-size:0.76rem;">Quick-assign:</span>` +
+          existingNames.map(n => `<button type="button" class="pill-btn" onclick="quickFillPeakName(${chrom.id}, '${escapeAttr(n)}')">${escapeHtml(n)}</button>`).join('');
+      } else {
+        pills.innerHTML = '';
+      }
+
+      input.value = '';
+      bar.classList.add('visible');
+      input.focus();
+    }
+
+    function quickFillPeakName(chromId, name) {
+      const input = document.getElementById(`peak-name-input-${chromId}`);
+      if (input) {
+        input.value = name;
+        confirmPeakLabel(chromId);
+      }
+    }
+
+    function confirmPeakLabel(chromId) {
+      const chrom = state.chromatograms.find(c => c.id === chromId);
+      if (!chrom || !chrom.pendingSelection) return;
+      const input = document.getElementById(`peak-name-input-${chromId}`);
+      const name = (input.value || '').trim();
+      if (!name) {
+        showToast('Please enter an analyte name for the selected peak.', 'warn');
+        input.focus();
+        return;
+      }
+
+      const existingIdx = chrom.peaks.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
+      const peakObj = { name, ...chrom.pendingSelection };
+      if (existingIdx >= 0) chrom.peaks[existingIdx] = peakObj;
+      else chrom.peaks.push(peakObj);
+
+      chrom.pendingSelection = null;
+      document.getElementById(`naming-bar-${chromId}`).classList.remove('visible');
+
+      renderCardPeaksTable(chrom);
+      renderChromatogramPlot(chrom);
+      updatePeakSummaryTable();
+    }
+
+    function cancelPeakSelection(chromId) {
+      const chrom = state.chromatograms.find(c => c.id === chromId);
+      if (chrom) chrom.pendingSelection = null;
+      const bar = document.getElementById(`naming-bar-${chromId}`);
+      if (bar) bar.classList.remove('visible');
+    }
+
+    function removePeakLabel(chromId, peakIndex) {
+      const chrom = state.chromatograms.find(c => c.id === chromId);
+      if (!chrom) return;
+      chrom.peaks.splice(peakIndex, 1);
+      renderCardPeaksTable(chrom);
+      renderChromatogramPlot(chrom);
+      updatePeakSummaryTable();
+    }
+
+    function renderCardPeaksTable(chrom) {
+      const wrap = document.getElementById(`card-peaks-table-${chrom.id}`);
+      const badge = document.getElementById(`status-badge-${chrom.id}`);
+      badge.textContent = `${chrom.peaks.length}/2 Peaks Labeled`;
+      badge.className = chrom.peaks.length >= 2 ? 'badge badge-emerald' : 'badge badge-amber';
+
+      if (chrom.peaks.length === 0) {
+        wrap.style.display = 'none';
+        wrap.innerHTML = '';
+        return;
+      }
+
+      wrap.style.display = 'block';
+      wrap.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Analyte</th>
+                <th><i>t</i><sub>R</sub> (min)</th>
+                <th><i>w</i><sub>1/2</sub> (min)</th>
+                <th><i>w</i><sub>b</sub> (min)</th>
+                <th style="width:70px;">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${chrom.peaks.map((pk, idx) => `
+                <tr>
+                  <td>
+                    <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:${PEAK_COLORS[idx % PEAK_COLORS.length]}; margin-right:6px;"></span>
+                    <strong>${escapeHtml(pk.name)}</strong>
+                  </td>
+                  <td class="mono">${pk.tr.toFixed(4)}</td>
+                  <td class="mono">${pk.wHalf.toFixed(4)}</td>
+                  <td class="mono">${pk.wb.toFixed(4)}</td>
+                  <td><button type="button" class="btn btn-danger btn-sm" onclick="removePeakLabel(${chrom.id}, ${idx})">&times;</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function getAllUniqueAnalyteNames() {
+      const set = new Set();
+      state.chromatograms.forEach(c => c.peaks.forEach(p => set.add(p.name)));
+      return Array.from(set);
+    }
+
+    function updatePeakSummaryTable() {
+      const tbody = document.getElementById('peak-summary-tbody');
+      const rows = [];
+      state.chromatograms.forEach(c => {
+        c.peaks.forEach(p => {
+          rows.push(`
+            <tr>
+              <td class="mono">${escapeHtml(c.fileName)}</td>
+              <td><strong>${escapeHtml(p.name)}</strong></td>
+              <td class="mono">${c.params.phi_i !== '' ? escapeHtml(c.params.phi_i) : '<span class="muted">--</span>'}</td>
+              <td class="mono">${c.params.phi_f !== '' ? escapeHtml(c.params.phi_f) : '<span class="muted">--</span>'}</td>
+              <td class="mono">${c.params.tg !== '' ? escapeHtml(c.params.tg) : '<span class="muted">--</span>'}</td>
+              <td class="mono" style="color:var(--accent-cyan);">${p.tr.toFixed(4)}</td>
+              <td class="mono">${p.wHalf.toFixed(4)}</td>
+              <td class="mono" style="color:var(--accent-emerald);">${p.wb.toFixed(4)}</td>
+            </tr>
+          `);
+        });
+      });
+
+      const dict = I18N[state.lang] || I18N.en;
+      tbody.innerHTML = rows.length === 0
+        ? `<tr><td colspan="8" class="muted" style="text-align:center; padding: 18px;" data-i18n="peaks_empty">${escapeHtml(dict.peaks_empty)}</td></tr>`
+        : rows.join('');
+    }
+
+    // =========================================================================
+    // MULTI-START NELDER-MEAD NK FITTING ENGINE (PER COMPOUND)
+    // =========================================================================
+    function nelderMead(objFn, start, maxIter = 600, tol = 1e-10) {
+      const n = start.length;
+      let simplex = [start.slice()];
+      for (let i = 0; i < n; i++) {
+        const pt = start.slice();
+        pt[i] = pt[i] !== 0 ? pt[i] * 1.12 : 0.12;
+        simplex.push(pt);
+      }
+      let values = simplex.map(objFn);
+
+      for (let iter = 0; iter < maxIter; iter++) {
+        const order = values.map((v, i) => i).sort((a, b) => values[a] - values[b]);
+        simplex = order.map(i => simplex[i]);
+        values = order.map(i => values[i]);
+        if (values[n] - values[0] < tol) break;
+
+        const centroid = new Array(n).fill(0);
+        for (let i = 0; i < n; i++) {
+          for (let j = 0; j < n; j++) centroid[j] += simplex[i][j] / n;
+        }
+
+        const xr = centroid.map((c, j) => c + (c - simplex[n][j]));
+        const fr = objFn(xr);
+
+        if (fr < values[0]) {
+          const xe = centroid.map((c, j) => c + 2 * (xr[j] - c));
+          const fe = objFn(xe);
+          if (fe < fr) { simplex[n] = xe; values[n] = fe; }
+          else { simplex[n] = xr; values[n] = fr; }
+        } else if (fr < values[n - 1]) {
+          simplex[n] = xr;
+          values[n] = fr;
+        } else {
+          const xc = centroid.map((c, j) => c + 0.5 * (simplex[n][j] - c));
+          const fc = objFn(xc);
+          if (fc < values[n]) {
+            simplex[n] = xc;
+            values[n] = fc;
+          } else {
+            for (let i = 1; i <= n; i++) {
+              simplex[i] = simplex[i].map((v, j) => simplex[0][j] + 0.5 * (v - simplex[0][j]));
+              values[i] = objFn(simplex[i]);
+            }
+          }
+        }
+      }
+      return { params: simplex[0], sse: values[0] };
+    }
+
+    function fitNKForAnalyte(dataPoints) {
+      const phiMax = Math.max(...dataPoints.map(d => d.phi_f));
+
+      const objFn = p => {
+        const lnKw = p[0];
+        const S1 = p[1];
+        const S2 = p[2];
+        if (lnKw < -2 || lnKw > 20 || S1 < 1 || S1 > 150 || S2 < -0.7 || S2 > 5.0) return 1e14;
+        if (1 + S2 * phiMax <= 0.05) return 1e14;
+
+        const kw = Math.exp(lnKw);
+        let sse = 0;
+        for (let i = 0; i < dataPoints.length; i++) {
+          const d = dataPoints[i];
+          const pred = predictNKGradient(kw, S1, S2, d.phi_i, d.phi_f, d.tg, d.td, d.tm);
+          if (!Number.isFinite(pred.tR)) return 1e14;
+          const diff = pred.tR - d.tr;
+          sse += diff * diff;
+        }
+        return sse + 1e-6 * S2 * S2;
+      };
+
+      const lnKwGrid = [1, 3, 5, 7, 9, 12, 15];
+      const s1Grid = [6, 12, 20, 32, 50, 80];
+      const s2Grid = [-0.2, 0.0, 0.3, 0.8, 1.8];
+      const candidates = [];
+
+      for (const lkw of lnKwGrid) {
+        for (const s1 of s1Grid) {
+          for (const s2 of s2Grid) {
+            const val = objFn([lkw, s1, s2]);
+            if (val < 1e13) candidates.push({ params: [lkw, s1, s2], sse: val });
+          }
+        }
+      }
+      candidates.sort((a, b) => a.sse - b.sse);
+      const topSeeds = candidates.slice(0, 6);
+
+      let best = { params: [5, 18, 0.3], sse: Infinity };
+      topSeeds.forEach(seed => {
+        const res = nelderMead(objFn, seed.params, 600, 1e-10);
+        if (res.sse < best.sse) best = res;
+      });
+
+      const kw = Math.exp(best.params[0]);
+      const S1 = best.params[1];
+      const S2 = best.params[2];
+
+      const meanTr = dataPoints.reduce((acc, d) => acc + d.tr, 0) / dataPoints.length;
+      let trueSSE = 0;
+      let ssTot = 0;
+      let alphaSum = 0;
+
+      const diagnostics = dataPoints.map(d => {
+        const pred = predictNKGradient(kw, S1, S2, d.phi_i, d.phi_f, d.tg, d.td, d.tm);
+        const err = pred.tR - d.tr;
+        trueSSE += err * err;
+        ssTot += Math.pow(d.tr - meanTr, 2);
+        alphaSum += d.wb / (d.tm * (1 + pred.k_e));
+        return { ...d, predTr: pred.tR, err, k_e: pred.k_e, regime: pred.regime };
+      });
+
+      const rmse = Math.sqrt(trueSSE / dataPoints.length);
+      const r2 = ssTot > 1e-12 ? Math.max(0, 1 - trueSSE / ssTot) : 1.0;
+      const alpha = alphaSum / dataPoints.length;
+      const N = Math.pow(4 / alpha, 2);
+
+      return { kw, S1, S2, alpha, N, rmse, r2, diagnostics };
+    }
+
+    // =========================================================================
+    // RUN FIT & POPULATE TAB 2 HEATMAP
+    // =========================================================================
+    function runNKFitAndHeatmap() {
+      if (state.chromatograms.length < 3) {
+        showToast('Please upload at least 3 chromatograms before fitting the Neue-Kuss model.', 'warn');
+        return;
+      }
+
+      for (const c of state.chromatograms) {
+        const { phi_i, phi_f } = normalizePhi(c.params.phi_i, c.params.phi_f);
+        const tg = parseFloat(c.params.tg);
+        const td = parseFloat(c.params.td);
+        const tmSec = parseFloat(c.params.tm);
+        if (![phi_i, phi_f, tg, td, tmSec].every(Number.isFinite) || tg <= 0 || tmSec <= 0 || td < 0 || phi_f <= phi_i) {
+          showToast(`Enter valid parameters (phi_i < phi_f, tg > 0, tm > 0 s, td >= 0) for "${c.fileName}".`, 'error');
+          return;
+        }
+      }
+
+      const byAnalyte = {};
+      state.chromatograms.forEach(c => {
+        const { phi_i, phi_f } = normalizePhi(c.params.phi_i, c.params.phi_f);
+        const tg = parseFloat(c.params.tg);
+        const td = parseFloat(c.params.td);
+        const tm = parseFloat(c.params.tm) / 60;
+
+        c.peaks.forEach(p => {
+          if (!byAnalyte[p.name]) byAnalyte[p.name] = [];
+          byAnalyte[p.name].push({
+            fileName: c.fileName,
+            phi_i, phi_f, tg, td, tm,
+            tr: p.tr,
+            wb: p.wb
+          });
+        });
+      });
+
+      const validAnalytes = Object.keys(byAnalyte).filter(name => byAnalyte[name].length >= 3);
+      if (validAnalytes.length < 2) {
+        showToast('Please label the same two analytes across at least 3 chromatograms.', 'warn');
+        return;
+      }
+
+      const [nameA, nameB] = validAnalytes.slice(0, 2);
+      const modelA = fitNKForAnalyte(byAnalyte[nameA]);
+      const modelB = fitNKForAnalyte(byAnalyte[nameB]);
+
+      state.fittedModels = {
+        analytes: [nameA, nameB],
+        models: { [nameA]: modelA, [nameB]: modelB }
+      };
+
+      renderNKFitResults();
+
+      const run1 = state.chromatograms[0];
+      const norm1 = normalizePhi(run1.params.phi_i, run1.params.phi_f);
+      document.getElementById('hm-phif').value = String(Number((norm1.phi_f * 100).toFixed(2)));
+      document.getElementById('hm-td').value = run1.params.td;
+      document.getElementById('hm-tm').value = run1.params.tm;
+
+      renderHeatmapFromControls();
+      showToast(`Neue-Kuss model fitted for "${nameA}" & "${nameB}". Heatmap generated!`, 'success');
+    }
+
+    function renderNKFitResults() {
+      const { analytes, models } = state.fittedModels;
+      const paramsTbody = document.getElementById('nk-params-tbody');
+      const compTbody = document.getElementById('nk-comparison-tbody');
+
+      paramsTbody.innerHTML = analytes.map(name => {
+        const m = models[name];
+        return `
+          <tr>
+            <td><strong>${escapeHtml(name)}</strong></td>
+            <td class="mono" style="color:var(--accent-cyan);">${m.kw.toFixed(2)}</td>
+            <td class="mono">${m.S1.toFixed(3)}</td>
+            <td class="mono">${m.S2.toFixed(4)}</td>
+            <td class="mono">${Math.round(m.N).toLocaleString()}</td>
+            <td class="mono">${m.rmse.toFixed(4)}</td>
+            <td class="mono" style="color:var(--accent-emerald);">${m.r2.toFixed(5)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const rows = [];
+      analytes.forEach(name => {
+        models[name].diagnostics.forEach(d => {
+          rows.push(`
+            <tr>
+              <td><strong>${escapeHtml(name)}</strong></td>
+              <td class="mono">${escapeHtml(d.fileName)}</td>
+              <td class="mono">${d.tg.toFixed(2)}</td>
+              <td class="mono">${d.tr.toFixed(4)}</td>
+              <td class="mono" style="color:var(--accent-cyan);">${d.predTr.toFixed(4)}</td>
+              <td class="mono" style="color:${Math.abs(d.err) < 0.15 ? 'var(--accent-emerald)' : 'var(--accent-amber)'};">${d.err >= 0 ? '+' : ''}${d.err.toFixed(4)}</td>
+              <td class="mono">${d.wb.toFixed(4)}</td>
+              <td class="mono">${d.k_e.toFixed(3)}</td>
+              <td><span class="badge badge-cyan">${d.regime}</span></td>
+            </tr>
+          `);
+        });
+      });
+      compTbody.innerHTML = rows.join('');
+      document.getElementById('nk-fit-results').style.display = 'block';
+    }
+
+    function copyNKParameters() {
+      if (!state.fittedModels) return;
+      const { analytes, models } = state.fittedModels;
+      const lines = ['Analyte\tk_w\tS_1\tS_2\tN_apparent\tRMSE_min\tR2'];
+      analytes.forEach(name => {
+        const m = models[name];
+        lines.push(`${name}\t${m.kw.toFixed(4)}\t${m.S1.toFixed(4)}\t${m.S2.toFixed(4)}\t${Math.round(m.N)}\t${m.rmse.toFixed(5)}\t${m.r2.toFixed(6)}`);
+      });
+      copyTextToClipboard(lines.join('\n'), 'Copied NK parameters (TSV) to clipboard!');
+    }
+
+    // =========================================================================
+    // TAB 2: RESOLUTION HEATMAP, 1D SLICE & PNG COPY
+    // =========================================================================
+    function renderHeatmapFromControls() {
+      if (!state.fittedModels) {
+        showToast('Please fit the Neue-Kuss model in Tab 1 first.', 'warn');
+        return;
+      }
+
+      const tgMin = parseFloat(document.getElementById('hm-tg-min').value);
+      const tgMax = parseFloat(document.getElementById('hm-tg-max').value);
+      const phiiMinPct = parseFloat(document.getElementById('hm-phii-min').value);
+      const phiiMaxPct = parseFloat(document.getElementById('hm-phii-max').value);
+      const phifPct = parseFloat(document.getElementById('hm-phif').value);
+      const td = parseFloat(document.getElementById('hm-td').value);
+      const tmSec = parseFloat(document.getElementById('hm-tm').value);
+      const rsTarget = parseFloat(document.getElementById('hm-rs-target').value);
+
+      if (![tgMin, tgMax, phiiMinPct, phiiMaxPct, phifPct, td, tmSec, rsTarget].every(Number.isFinite) ||
+          tgMax <= tgMin || phiiMaxPct <= phiiMinPct || phifPct <= phiiMaxPct || tmSec <= 0 || td < 0) {
+        showToast('Check simulation bounds: tg Max > Min, phi_i Max > Min, phi_f > phi_i Max, tm > 0 s.', 'error');
+        return;
+      }
+
+      const tm = tmSec / 60;
+      const [nameA, nameB] = state.fittedModels.analytes;
+      const mA = state.fittedModels.models[nameA];
+      const mB = state.fittedModels.models[nameB];
+
+      const nTg = 57;
+      const nPhi = 29;
+      const tgVals = [];
+      const phiiVals = [];
+      for (let i = 0; i < nTg; i++) tgVals.push(Number((tgMin + (i * (tgMax - tgMin)) / (nTg - 1)).toFixed(3)));
+      for (let j = 0; j < nPhi; j++) phiiVals.push(Number((phiiMinPct + (j * (phiiMaxPct - phiiMinPct)) / (nPhi - 1)).toFixed(2)));
+
+      const zMatrix = [];
+      const hoverMatrix = [];
+      let opt = null;
+
+      for (let j = 0; j < nPhi; j++) {
+        const zRow = [];
+        const hRow = [];
+        const phiiPct = phiiVals[j];
+
+        for (let i = 0; i < nTg; i++) {
+          const tg = tgVals[i];
+          const resA = predictNKGradient(mA.kw, mA.S1, mA.S2, phiiPct, phifPct, tg, td, tm);
+          const resB = predictNKGradient(mB.kw, mB.S1, mB.S2, phiiPct, phifPct, tg, td, tm);
+
+          const wbA = mA.alpha * tm * (1 + resA.k_e);
+          const wbB = mB.alpha * tm * (1 + resB.k_e);
+          const rs = (Number.isFinite(resA.tR) && Number.isFinite(resB.tR) && (wbA + wbB) > 0)
+            ? (2 * Math.abs(resB.tR - resA.tR)) / (wbA + wbB)
+            : 0;
+
+          zRow.push(Number(rs.toFixed(3)));
+          hRow.push(
+            `<b>tg:</b> ${tg.toFixed(2)} min | <b>φi:</b> ${phiiPct.toFixed(1)}% B<br>` +
+            `<b>Rs:</b> ${rs.toFixed(2)}<br>` +
+            `<b>${escapeHtml(nameA)}:</b> tR=${resA.tR.toFixed(2)} min, wb=${wbA.toFixed(3)}, ke=${resA.k_e.toFixed(2)}<br>` +
+            `<b>${escapeHtml(nameB)}:</b> tR=${resB.tR.toFixed(2)} min, wb=${wbB.toFixed(3)}, ke=${resB.k_e.toFixed(2)}`
+          );
+
+          if (rs >= rsTarget) {
+            if (!opt || tg < opt.tg || (tg === opt.tg && rs > opt.rs)) {
+              opt = {
+                tg, phiiPct, phifPct, td, tmSec, rs, rsTarget,
+                trA: resA.tR, trB: resB.tR, wbA, wbB,
+                phiIdx: j, nameA, nameB
+              };
+            }
+          }
+        }
+        zMatrix.push(zRow);
+        hoverMatrix.push(hRow);
+      }
+
+      state.lastHeatmap = { tgVals, phiiVals, zMatrix, opt, nameA, nameB, phifPct, td, tmSec, rsTarget };
+
+      document.getElementById('hm-empty-msg').style.display = 'none';
+      document.getElementById('hm-plots-section').style.display = 'block';
+      document.getElementById('opt-kpi-card').style.display = 'block';
+
+      const statusBadge = document.getElementById('hm-status-badge');
+      if (opt) {
+        statusBadge.textContent = `Optimal Found: tg = ${opt.tg.toFixed(2)} min`;
+        statusBadge.className = 'badge badge-emerald';
+        document.getElementById('kpi-opt-tg').textContent = `${opt.tg.toFixed(2)} min`;
+        document.getElementById('kpi-opt-phi').textContent = `${opt.phiiPct.toFixed(1)}% → ${opt.phifPct.toFixed(0)}%`;
+        document.getElementById('kpi-opt-rs').textContent = opt.rs.toFixed(2);
+        document.getElementById('kpi-opt-tr').textContent = `${opt.trA.toFixed(2)} / ${opt.trB.toFixed(2)} min`;
+        document.getElementById('kpi-opt-wb').textContent = `${opt.wbA.toFixed(3)} / ${opt.wbB.toFixed(3)} min`;
+      } else {
+        statusBadge.textContent = `No grid point reached Rs ≥ ${rsTarget}`;
+        statusBadge.className = 'badge badge-amber';
+        document.getElementById('kpi-opt-tg').textContent = 'Not Reached';
+        document.getElementById('kpi-opt-phi').textContent = '--';
+        document.getElementById('kpi-opt-rs').textContent = `< ${rsTarget}`;
+        document.getElementById('kpi-opt-tr').textContent = '--';
+        document.getElementById('kpi-opt-wb').textContent = '--';
+      }
+
+      const tc = getPlotlyThemeColors();
+
+      const hmTraces = [
+        {
+          x: tgVals,
+          y: phiiVals,
+          z: zMatrix,
+          text: hoverMatrix,
+          hoverinfo: 'text',
+          type: 'heatmap',
+          colorscale: 'Viridis',
+          colorbar: { title: 'Rs', tickfont: { color: tc.fontColor }, titlefont: { color: tc.fontColor } }
+        },
+        {
+          x: tgVals,
+          y: phiiVals,
+          z: zMatrix,
+          type: 'contour',
+          contours: {
+            coloring: 'none',
+            start: rsTarget,
+            end: rsTarget,
+            size: 0.01,
+            showlabels: true,
+            labelfont: { color: '#ffffff', size: 11 }
+          },
+          line: { color: '#ffffff', width: 2, dash: 'dash' },
+          showscale: false,
+          hoverinfo: 'skip'
+        }
+      ];
+
+      if (opt) {
+        hmTraces.push({
+          x: [opt.tg],
+          y: [opt.phiiPct],
+          type: 'scatter',
+          mode: 'markers',
+          name: 'Optimal',
+          marker: { symbol: 'star', size: 16, color: '#f59e0b', line: { color: '#ffffff', width: 1.5 } },
+          hovertemplate: `<b>Optimal Condition</b><br>tg = ${opt.tg.toFixed(2)} min<br>φi = ${opt.phiiPct.toFixed(1)}% B<br>Rs = ${opt.rs.toFixed(2)}<extra></extra>`
+        });
+      }
+
+      Plotly.newPlot('heatmap-plot', hmTraces, {
+        title: { text: `Pair Resolution Rs (${nameA} vs ${nameB})`, font: { color: tc.titleColor, size: 14 } },
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: tc.plotBg,
+        font: { color: tc.fontColor },
+        margin: { t: 44, r: 20, b: 50, l: 60 },
+        xaxis: { title: 'Gradient Time tg (min)', gridcolor: tc.gridColor },
+        yaxis: { title: 'Initial Mobile Phase φi (% B)', gridcolor: tc.gridColor },
+        showlegend: false
+      }, { responsive: true, displaylogo: false });
+
+      const sliceIdx = opt ? opt.phiIdx : Math.floor(nPhi / 2);
+      const slicePhi = phiiVals[sliceIdx];
+      const sliceRs = zMatrix[sliceIdx];
+
+      const p1dTraces = [
+        {
+          x: tgVals,
+          y: sliceRs,
+          type: 'scatter',
+          mode: 'lines',
+          name: `Rs at φi = ${slicePhi.toFixed(1)}%`,
+          line: { color: tc.lineColor, width: 2.5 }
+        },
+        {
+          x: [tgMin, tgMax],
+          y: [rsTarget, rsTarget],
+          type: 'scatter',
+          mode: 'lines',
+          name: `Target Rs = ${rsTarget}`,
+          line: { color: '#10b981', width: 2, dash: 'dash' }
+        }
+      ];
+
+      const p1dShapes = [];
+      if (opt) {
+        p1dShapes.push({
+          type: 'line',
+          x0: opt.tg,
+          x1: opt.tg,
+          y0: 0,
+          y1: 1,
+          yref: 'paper',
+          line: { color: '#f59e0b', width: 2, dash: 'dot' }
+        });
+      }
+
+      Plotly.newPlot('rs-1d-plot', p1dTraces, {
+        title: { text: `Rs vs. tg at φi = ${slicePhi.toFixed(1)}% B`, font: { color: tc.titleColor, size: 14 } },
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: tc.plotBg,
+        font: { color: tc.fontColor },
+        margin: { t: 44, r: 20, b: 50, l: 55 },
+        xaxis: { title: 'Gradient Time tg (min)', gridcolor: tc.gridColor },
+        yaxis: { title: 'Resolution Rs', gridcolor: tc.gridColor },
+        shapes: p1dShapes,
+        legend: { x: 0.02, y: 0.98, bgcolor: tc.legendBg }
+      }, { responsive: true, displaylogo: false });
+    }
+
+    function copyOptimizedMethod() {
+      if (!state.lastHeatmap || !state.fittedModels) return;
+      const { opt, nameA, nameB } = state.lastHeatmap;
+      const mA = state.fittedModels.models[nameA];
+      const mB = state.fittedModels.models[nameB];
+
+      const summary = opt
+        ? [
+            `=== LC Gradient Optimizer: Optimized Method ===`,
+            `Analytes: ${nameA} & ${nameB}`,
+            `Optimal Gradient Time (tg): ${opt.tg.toFixed(2)} min`,
+            `Mobile Phase Gradient: ${opt.phiiPct.toFixed(1)}% B -> ${opt.phifPct.toFixed(1)}% B`,
+            `Dwell Time (td): ${opt.td} min | Dead Time (tm): ${opt.tmSec} s`,
+            `Predicted Resolution (Rs): ${opt.rs.toFixed(2)} (Target >= ${opt.rsTarget})`,
+            `Predicted tR: ${nameA} = ${opt.trA.toFixed(3)} min, ${nameB} = ${opt.trB.toFixed(3)} min`,
+            `Predicted wb: ${nameA} = ${opt.wbA.toFixed(4)} min, ${nameB} = ${opt.wbB.toFixed(4)} min`,
+            ``,
+            `Fitted Neue-Kuss Parameters:`,
+            `  ${nameA}: kw=${mA.kw.toFixed(2)}, S1=${mA.S1.toFixed(3)}, S2=${mA.S2.toFixed(4)}, N=${Math.round(mA.N)}`,
+            `  ${nameB}: kw=${mB.kw.toFixed(2)}, S1=${mB.S1.toFixed(3)}, S2=${mB.S2.toFixed(4)}, N=${Math.round(mB.N)}`
+          ].join('\n')
+        : `No grid condition achieved Rs >= ${state.lastHeatmap.rsTarget}. Try expanding the tg or phi_i range.`;
+
+      copyTextToClipboard(summary, 'Optimized method summary copied to clipboard!');
+    }
+
+    // =========================================================================
+    // HTML ESCAPING
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
